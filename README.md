@@ -8,6 +8,8 @@ cd CellPaintMONO
 uv sync
 ```
 
+To run the CellProfiler pipelines headlessly and analyse the exports with Nextflow, see [docs/workflow.md](docs/workflow.md).
+
 Welcome to Cell Paint Mono! This library provides the workflow and tools for cell painting data analysis and comparison between original data and MicroSplit-predicted data.
 
 ### What is Cell Painting?

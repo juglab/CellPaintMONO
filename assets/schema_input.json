@@ -1,0 +1,28 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/juglab/CellPaintMONO/main/assets/schema_input.json",
+    "title": "CellPaintMONO image samplesheet",
+    "description": "One row per field of view. Image paths are absolute or relative to --image_root. Channel columns follow the image names of cellprofiler_pipelines/.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "series": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "errorMessage": "series: letters, digits, '.', '_' or '-' only"
+            },
+            "batch": { "type": "string", "pattern": "^\\S+$", "errorMessage": "batch must not be empty or contain spaces" },
+            "plate": { "type": "string", "pattern": "^\\S+$", "errorMessage": "plate must not be empty or contain spaces" },
+            "well": { "type": "string", "pattern": "^[A-Za-z]+[0-9]+$", "errorMessage": "well must look like A01" },
+            "site": { "type": "integer", "minimum": 0, "errorMessage": "site must be a non-negative integer" },
+            "DNA": { "type": "string", "pattern": "^\\S+\\.tiff?$", "errorMessage": "DNA: path to a .tif or .tiff image" },
+            "ER": { "type": "string", "pattern": "^\\S+\\.tiff?$", "errorMessage": "ER: path to a .tif or .tiff image" },
+            "RNA": { "type": "string", "pattern": "^\\S+\\.tiff?$", "errorMessage": "RNA: path to a .tif or .tiff image" },
+            "AGP": { "type": "string", "pattern": "^\\S+\\.tiff?$", "errorMessage": "AGP: path to a .tif or .tiff image" },
+            "Mito": { "type": "string", "pattern": "^\\S+\\.tiff?$", "errorMessage": "Mito: path to a .tif or .tiff image" }
+        },
+        "required": ["series", "batch", "plate", "well", "site", "DNA", "ER", "RNA", "AGP", "Mito"]
+    },
+    "uniqueEntries": ["series", "plate", "well", "site"]
+}

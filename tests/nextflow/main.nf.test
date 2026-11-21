@@ -1,0 +1,50 @@
+nextflow_pipeline {
+
+    name "Workflow wiring (stub)"
+    script "../../main.nf"
+    options "-stub"
+
+    test("two series, one plate, two fields of view") {
+
+        when {
+            params {
+                input            = "${projectDir}/tests/fixtures/stub/samplesheet.csv"
+                image_root       = "${projectDir}/tests/fixtures/stub/images"
+                reference_series = 'original'
+                test_series      = 'predicted'
+                outdir           = "${outputDir}"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('CELLPROFILER_ILLUMINATION') } == 2 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('CELLPROFILER_ANALYSIS') } == 4 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('MERGE_EXPORTS') } == 2 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('FEATURE_FIDELITY') } == 1 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('COMPARE_EXPORTS') } == 0 },
+                { assert path("${outputDir}/cellprofiler/original/merged/Image.csv").exists() },
+                { assert path("${outputDir}/pipeline_info/run_record.json").exists() },
+            )
+        }
+    }
+
+    test("duplicate field of view fails validation") {
+
+        when {
+            params {
+                input      = "${projectDir}/tests/fixtures/stub/samplesheet_duplicate.csv"
+                image_root = "${projectDir}/tests/fixtures/stub/images"
+                outdir     = "${outputDir}"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('Detected duplicate entries') } },
+            )
+        }
+    }
+}

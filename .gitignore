@@ -47,3 +47,13 @@ data/
 *.h5
 *.hdf5
 cellprofiler_notebooks_analysis/
+
+# Nextflow and nf-test
+.nextflow/
+.nextflow.log*
+work/
+results/
+.nf-test/
+.nf-test.log
+!assets/**/*.csv
+!tests/fixtures/**/*.csv

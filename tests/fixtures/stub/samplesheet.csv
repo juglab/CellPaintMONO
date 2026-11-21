@@ -1,0 +1,5 @@
+series,batch,plate,well,site,DNA,ER,RNA,AGP,Mito
+original,B1,P1,A01,1,fov1_DNA.tif,fov1_ER.tif,fov1_RNA.tif,fov1_AGP.tif,fov1_Mito.tif
+original,B1,P1,A02,1,fov2_DNA.tif,fov2_ER.tif,fov2_RNA.tif,fov2_AGP.tif,fov2_Mito.tif
+predicted,B1,P1,A01,1,fov1_DNA.tif,fov1_ER.tif,fov1_RNA.tif,fov1_AGP.tif,fov1_Mito.tif
+predicted,B1,P1,A02,1,fov2_DNA.tif,fov2_ER.tif,fov2_RNA.tif,fov2_AGP.tif,fov2_Mito.tif
