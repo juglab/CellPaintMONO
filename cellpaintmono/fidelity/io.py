@@ -9,6 +9,29 @@ import pandas as pd
 
 IMAGE_ID = "image_id"
 WELL_ID = "well_id"
+TEXT_PREFIXES = ("MD5Digest_", "FileName_", "PathName_", "URL_")
+
+
+def read_cellprofiler_csv(path: str | Path) -> pd.DataFrame:
+    """Read a CellProfiler CSV export with its text columns kept as strings.
+
+    Image checksums such as `5343e63562953678d5ee...` look like numbers with a huge
+    exponent; pandas 2.3 crashes (segmentation fault) when it tries to parse them
+    as floats, so these columns are never type-inferred.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        CSV file written by ExportToSpreadsheet.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The table.
+    """
+    header = pd.read_csv(path, nrows=0).columns
+    text = {column: str for column in header if column.startswith(TEXT_PREFIXES)}
+    return pd.read_csv(path, dtype=text)
 
 
 @dataclass
@@ -75,7 +98,7 @@ def load_run(
         If image ids are not unique within the run.
     """
     folder = Path(folder)
-    image = pd.read_csv(folder / "Image.csv")
+    image = read_cellprofiler_csv(folder / "Image.csv")
     image[IMAGE_ID] = make_id(image, image_keys)
     image[WELL_ID] = make_id(image, well_keys)
     if image[IMAGE_ID].duplicated().any():
@@ -84,7 +107,7 @@ def load_run(
     well_map = image.set_index("ImageNumber")[WELL_ID]
     objects = {}
     for comp in compartments:
-        df = pd.read_csv(folder / f"{comp}.csv")
+        df = read_cellprofiler_csv(folder / f"{comp}.csv")
         df[IMAGE_ID] = df["ImageNumber"].map(image_map)
         df[WELL_ID] = df["ImageNumber"].map(well_map)
         objects[comp] = df
