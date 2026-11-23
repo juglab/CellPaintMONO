@@ -19,13 +19,37 @@ def fovTable(fovs, channels) {
  * JAVA_HOME: the biocontainers image does not run conda activation scripts, so it is
  * unset and libjvm.so is not found. HOME: a task-local home keeps CellProfiler and
  * scikit-image caches writable and ignores the user's CellProfiler preferences.
+ * TMPDIR: clusters may point it to a job folder (e.g. /localscratch/<job>) that is
+ * not mounted in the container. PYTHONNOUSERSITE: packages in the user's
+ * ~/.local must not shadow those of the image.
+ * NPY_DISABLE_CPU_FEATURES: NumPy 1.26 sorts with AVX-512 code where the CPU has
+ * it, which orders equal values differently. CellProfiler breaks ties by sort
+ * order in Location_MaxIntensity_* and in the centers of RadialDistribution, so
+ * without this these measurements depend on the node a task runs on.
  */
 def cellprofilerEnv() {
     return [
         'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"',
         'export HOME="$PWD/.home"',
-        'mkdir -p "$HOME"',
+        'export TMPDIR="$PWD/.tmp"',
+        'export PYTHONNOUSERSITE=1',
+        'export NPY_DISABLE_CPU_FEATURES="AVX512F AVX512CD AVX512_KNL AVX512_KNM AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR"',
+        'mkdir -p "$HOME" "$TMPDIR"',
     ].join('\n    ')
+}
+
+/*
+ * versions.yml of a CellProfiler task: the version CellProfiler reports and the
+ * container image.
+ */
+def cellprofilerVersions(process, container) {
+    return [
+        'cat <<END_VERSIONS > versions.yml',
+        "\"${process}\":",
+        '    cellprofiler: $(cellprofiler --version 2>/dev/null | tail -n 1)',
+        "    container: ${container}",
+        'END_VERSIONS',
+    ].join('\n')
 }
 
 /*

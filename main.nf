@@ -153,7 +153,7 @@ def writeRunRecord() {
         profile          : workflow.profile,
         nextflow_version : nextflow.version.toString(),
         container_engine : workflow.containerEngine,
-        containers       : workflow.container,
+        container_images : containerImages("${params.outdir}/pipeline_info/software_versions.yml"),
         git_commit       : gitCommit,
         git_dirty        : gitDirty,
         pipeline_sha256  : pipelines,
@@ -162,4 +162,53 @@ def writeRunRecord() {
     def outdir = file("${params.outdir}/pipeline_info")
     outdir.mkdirs()
     file("${outdir}/run_record.json").text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(record))
+}
+
+/*
+ * Container images reported by the tasks (`container` in versions.yml). For
+ * Singularity and Apptainer, also the image file in the cache folder and its
+ * SHA-256. `workflow.container` is not used: it is resolved before the container
+ * engine is known.
+ */
+def containerImages(versionsPath) {
+    def versions = file(versionsPath)
+    if (!versions.exists()) {
+        return []
+    }
+    def images = versions.readLines()
+        .collect { line -> line.trim().split(': ', 2) }
+        .findAll { parts -> parts.size() == 2 && parts[0] == 'container' }
+        .collect { parts -> parts[1] }
+        .unique()
+    def cacheDir = imageCacheDir()
+    return images.collect { image ->
+        def local = cacheDir && image.contains('://') ? file("${cacheDir}/${singularityImageName(image)}") : null
+        def present = local?.exists()
+        [
+            image : image,
+            file  : present ? local.toString() : null,
+            sha256: present ? ['sha256sum', local.toString()].execute().text.tokenize(' ')[0] : null,
+        ]
+    }
+}
+
+/*
+ * Folder where Nextflow keeps the Singularity or Apptainer images of this run.
+ */
+def imageCacheDir() {
+    def engine = workflow.containerEngine
+    if (!(engine in ['singularity', 'apptainer'])) {
+        return null
+    }
+    def configured = workflow.session.config.navigate("${engine}.cacheDir")
+    def env = System.getenv("NXF_${engine.toUpperCase()}_CACHEDIR")
+    return configured ?: env ?: "${workflow.workDir}/singularity"
+}
+
+/*
+ * File name Nextflow gives a downloaded Singularity or Apptainer image.
+ */
+def singularityImageName(url) {
+    def name = url.replaceFirst(/^[a-z]+:\/\//, '').replace(':', '-').replace('/', '-')
+    return name.endsWith('.img') || name.endsWith('.sif') ? name : "${name}.img"
 }

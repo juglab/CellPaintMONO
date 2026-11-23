@@ -1,4 +1,4 @@
-include { fovTable; cellprofilerEnv } from '../../utils'
+include { fovTable; cellprofilerEnv; cellprofilerVersions } from '../../utils'
 
 process CELLPROFILER_ANALYSIS {
     tag "${meta.id}"
@@ -32,10 +32,7 @@ process CELLPROFILER_ANALYSIS {
         --data-file load_data.csv
     cp load_data.csv analysis/load_data.csv
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        cellprofiler: \$(cellprofiler --version 2>/dev/null | tail -n 1)
-    END_VERSIONS
+    ${cellprofilerVersions(task.process, task.container)}
     """
 
     stub:

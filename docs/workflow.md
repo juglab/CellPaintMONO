@@ -101,6 +101,46 @@ nextflow run ~/Desktop/repos/CellPaintMONO/main.nf \
     -w work
 ```
 
+### On Slurm
+
+Add the `slurm` profile to a container profile (`apptainer` or `singularity`).
+Nextflow then runs as a head job and submits every task as its own Slurm job.
+`scripts/hpc/nextflow_head.sbatch` is the head job launcher: it loads Java 17 and
+the container engine with `module load`, puts `~/.local/bin` (Nextflow, uv) on
+`PATH` and passes its arguments to `nextflow run`. Task jobs inherit this
+environment. Submit it from the run folder, which keeps the Nextflow cache for
+`-resume`:
+
+```
+uv sync --locked --project ~/Desktop/repos/CellPaintMONO     # once, on any machine
+mkdir -p /project/cell_paint_mono/cellpaintmono/workflow_tests/<run>
+cd /project/cell_paint_mono/cellpaintmono/workflow_tests/<run>
+sbatch ~/Desktop/repos/CellPaintMONO/scripts/hpc/nextflow_head.sbatch \
+    -profile test_orf10,apptainer,slurm --outdir results
+```
+
+The head job log is `nextflow_head_<job>.log` in the run folder. `scancel <job>`
+stops Nextflow, which cancels its task jobs; submit again with `-resume` added to
+continue. The defaults in `conf/slurm.config` are for the FHT HPC: partition
+`cpuq` and the image caches `/project/cell_paint_mono/containers/singularity`
+and `.../apptainer` (overridden by `NXF_SINGULARITY_CACHEDIR`,
+`NXF_APPTAINER_CACHEDIR`). Module names can be changed with `NF_JAVA_MODULE` and
+`NF_ENGINE_MODULE`. Compute nodes need the repository checkout, the uv
+environment and the input paths mounted.
+
+Use `apptainer` on this cluster. Singularity CE 3.10 unpacks the image (about
+2-3 GB) into the node's `/tmp` for every task. When several tasks share a node,
+`/tmp` fills up and tasks fail with `no space left on device` or a broken image
+(`No module named 'encodings'`). Nextflow starts the container with a cleared
+environment, so `SINGULARITY_TMPDIR` cannot be set per task. Apptainer 1.1.9
+opens the image without unpacking it.
+
+CellProfiler tasks switch off NumPy's AVX-512 code (`NPY_DISABLE_CPU_FEATURES`).
+With it, NumPy orders equal values differently, which changes
+`Location_MaxIntensity_*` and `RadialDistribution_*` of some objects, so results
+would depend on the CPU of the node. On CPUs without AVX-512 the setting has no
+effect.
+
 ## Outputs
 
 ```
@@ -124,10 +164,13 @@ column disagrees with the object rows. Experiment-wide `ImageQuality_*` values i
 `Experiment.csv` are removed, because each task only aggregates its own images.
 
 `run_record.json` records the command line, profile, Nextflow version, container
-settings, git commit (and whether the checkout had uncommitted changes), SHA-256 of
-both pipelines and all parameters. `software_versions.yml` holds the CellProfiler
-version reported by each task and the Python, package and `uv.lock` checksum of the
-analysis tasks. The trace lists the container of every task.
+engine, the container images the CellProfiler tasks ran in (for Singularity and
+Apptainer with the image file in the cache folder and its SHA-256), git commit
+(and whether the checkout had uncommitted changes), SHA-256 of both pipelines and
+all parameters. `software_versions.yml` holds the CellProfiler version and
+container image reported by each CellProfiler process and the Python, package and
+`uv.lock` checksum of the analysis tasks. The trace lists the container of every
+task.
 
 ## Comparison with reference exports
 
