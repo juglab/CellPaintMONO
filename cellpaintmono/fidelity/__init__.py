@@ -8,7 +8,8 @@ Four levels, each calibrated against the data itself:
    well-to-well yardstick, per feature and multivariate (`run_distances`).
 4. Per well: profile identity retrieval and distance geometry (`run_profiles`).
 
-`run_spread` adds the loss of cell-to-cell spread per channel.
+`run_spread` adds the loss of cell-to-cell spread per channel, and
+`run_replicates` compares replicate wells with the rest of their group.
 """
 
 from .config import FidelityConfig
@@ -18,6 +19,7 @@ from .pipeline import (
     run_agreement,
     run_distances,
     run_profiles,
+    run_replicates,
     run_segmentation,
     run_spread,
     write_tables,
@@ -30,6 +32,7 @@ __all__ = [
     "run_agreement",
     "run_distances",
     "run_profiles",
+    "run_replicates",
     "run_segmentation",
     "run_spread",
     "write_tables",

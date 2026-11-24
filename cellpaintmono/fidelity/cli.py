@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 from collections.abc import Callable
 
 import matplotlib
@@ -90,12 +91,41 @@ def _figure_spread(data: pipeline.FidelityData, t: Tables) -> dict:
     return {"spread": fig}
 
 
+def _figure_replicates(data: pipeline.FidelityData, t: Tables) -> dict:
+    if "replicate_summary" not in t:
+        return {}
+    wells = pipeline.replicate_wells(data)
+    group_of = dict(zip(wells["well_id"], wells["group"], strict=True))
+    values = {}
+    for entry in data.config.replicate_features:
+        v = pipeline.replicate_values(data, entry)
+        if v is not None:
+            values[entry] = v
+    labels = well_labels(data.reference.image)
+    figs = {}
+    for row in t["replicate_sets"].itertuples():
+        reps = row.wells.split(";")
+        rest = [w for w, g in group_of.items() if g == row.group and w not in reps]
+        summary = t["replicate_summary"]
+        summary = summary[
+            (summary["group"] == row.group)
+            & (summary["replicate_set"] == row.replicate_set)
+        ]
+        title = f"{row.group}: {row.replicate_set} ({len(reps)} replicate wells)"
+        name = re.sub(r"[^A-Za-z0-9.-]+", "_", f"{row.group}_{row.replicate_set}")
+        figs[f"replicates/{name}"] = plotting.plot_replicates(
+            title, reps, rest, values, summary, labels, _labels(data)
+        )
+    return figs
+
+
 STEPS: dict[str, tuple[Callable, Callable]] = {
     "segmentation": (pipeline.run_segmentation, _figure_segmentation),
     "agreement": (pipeline.run_agreement, _figure_agreement),
     "distances": (pipeline.run_distances, _figure_distances),
     "profiles": (pipeline.run_profiles, _figure_profiles),
     "spread": (pipeline.run_spread, _figure_spread),
+    "replicates": (pipeline.run_replicates, _figure_replicates),
 }
 
 

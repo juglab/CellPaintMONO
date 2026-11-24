@@ -174,3 +174,82 @@ def test_profiles_offset_and_geometry():
     assert hit_rate(retrieval(ref, remove_global_offset(ref, test))) == 1
     _, rho = distance_geometry(ref, test)
     assert rho > 0.8
+
+
+def test_replicate_well_table_and_sets(tmp_path):
+    from cellpaintmono.fidelity.replicates import choose_sets, well_table
+
+    image = pd.DataFrame(
+        {"Metadata_Plate": ["P1"] * 6, "Metadata_Well": list("ABCDEF")}
+    ).assign(well_id=lambda d: d["Metadata_Plate"] + "_" + d["Metadata_Well"])
+    meta = pd.DataFrame(
+        {
+            "plate": ["P1"] * 7,
+            "well": list("ABCDEFZ"),
+            "group": "g",
+            "perturbation": ["x", "x", "y", "y", "dmso", "dmso", "x"],
+            "control": [False, False, False, False, True, True, False],
+        }
+    )
+    meta.to_csv(tmp_path / "wells.csv", index=False)
+    wells = well_table(
+        image,
+        ["Metadata_Plate", "Metadata_Well"],
+        "perturbation",
+        "group",
+        "control",
+        tmp_path / "wells.csv",
+        {"Metadata_Plate": "plate", "Metadata_Well": "well"},
+    )
+    assert len(wells) == 6  # well Z is not in the run
+    rng = np.random.default_rng(0)
+    sets = choose_sets(wells, None, None, 2, rng)
+    assert list(sets["replicate_set"]) == ["x", "y"]  # controls left out
+    assert sets.loc[0, "wells"] == "P1_A;P1_B"
+    assert list(choose_sets(wells, ["dmso"], None, 2, rng)["replicate_set"]) == ["dmso"]
+    assert choose_sets(wells, None, None, 3, rng).empty
+
+
+def test_replicate_distances_separation():
+    from cellpaintmono.fidelity.replicates import set_distances, summarise
+
+    rng = np.random.default_rng(0)
+    wells = np.repeat(["a", "b", "r1", "r2"], 500)
+    values = rng.normal(size=2000) + np.where(np.isin(wells, ["a", "b"]), 3.0, 0.0)
+    d = set_distances(values, wells, ["a", "b"], ["r1", "r2"], scale=1.0)
+    assert set(d["kind"]) == {"to_rest", "between_replicates"}
+    assert d.loc[d["kind"] == "to_rest", "w1"].between(2.7, 3.3).all()
+    assert d.loc[d["kind"] == "between_replicates", "w1"].iloc[0] < 0.3
+    s = summarise(
+        d.assign(
+            group="g", replicate_set="x", compartment="Cells", feature="f", series="ref"
+        )
+    )
+    assert s["separation"].iloc[0] > 10
+
+
+def test_replicate_groups_from_several_columns(tmp_path):
+    from cellpaintmono.fidelity.replicates import choose_sets, well_table
+
+    image = pd.DataFrame({"Metadata_Plate": list("ABCD"), "Metadata_Well": "A01"})
+    image["well_id"] = image["Metadata_Plate"] + "_A01"
+    pd.DataFrame(
+        {
+            "plate": list("ABCD"),
+            "well": "A01",
+            "group": "A549",
+            "time_h": [24, 24, 48, 48],
+            "perturbation": "x",
+        }
+    ).to_csv(tmp_path / "wells.csv", index=False)
+    wells = well_table(
+        image,
+        ["Metadata_Plate", "Metadata_Well"],
+        "perturbation",
+        ["group", "time_h"],
+        metadata=tmp_path / "wells.csv",
+        metadata_keys={"Metadata_Plate": "plate", "Metadata_Well": "well"},
+    )
+    sets = choose_sets(wells, None, None, 2, np.random.default_rng(0))
+    assert list(sets["group"]) == ["A549 24", "A549 48"]
+    assert list(sets["n_wells"]) == [2, 2]
