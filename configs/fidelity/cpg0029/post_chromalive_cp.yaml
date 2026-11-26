@@ -1,0 +1,70 @@
+# Written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py plan
+# cpg0029 group post_chromalive_cp: 1 plate folders.
+reference_dir: /project/cell_paint_mono/cellprofiler_runs/cpg0029/fidelity_inputs/post_chromalive_cp/original
+test_dir: /project/cell_paint_mono/cellprofiler_runs/cpg0029/fidelity_inputs/post_chromalive_cp/microsplit
+output_dir: /project/cell_paint_mono/fidelity/cpg0029/post_chromalive_cp
+reference_label: original
+test_label: MicroSplit
+compartments:
+- Nuclei
+- Cells
+- Cytoplasm
+channels:
+- DNA
+- CL488R
+- CL488Y
+- CL561YE
+exclude_images:
+- RescaleIntensity
+- Brightfield
+- Phase
+- _647
+well_pairs: all
+feature_groups:
+- name: Shape, size, neighbours
+  families:
+  - Shape
+  - Neighbours
+- name: Intensity and radial distribution
+  families:
+  - Intensity
+  - Radial distrib.
+  channels:
+  - DNA
+  - CL488R
+  - CL488Y
+  - CL561YE
+- name: Texture
+  families:
+  - Texture
+  channels:
+  - DNA
+  - CL488R
+  - CL488Y
+  - CL561YE
+- name: Granularity beyond scale 1
+  families:
+  - Granularity
+  min_scale: 2
+- name: Colocalisation
+  families:
+  - Colocalisation
+example_features:
+- Nuclei:AreaShape_Area
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_MeanIntensity_CL488R
+- Cells:Intensity_MeanIntensity_CL488Y
+- Cells:Intensity_MeanIntensity_CL561YE
+worked_example_features:
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_StdIntensity_CL561YE
+replicate_features:
+- Nuclei:AreaShape_Area
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_MeanIntensity_CL488R
+- Cells:Intensity_MeanIntensity_CL488Y
+- Cells:Intensity_MeanIntensity_CL561YE
+- Image:Count_Nuclei
+replicate_control_column: Metadata_control
+replicate_column: Metadata_compound
+replicate_group_column: null
