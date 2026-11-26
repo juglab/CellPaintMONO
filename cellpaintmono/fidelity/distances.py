@@ -357,11 +357,14 @@ def multivariate_per_image(
     -------
     pandas.DataFrame
         Per image: `distance`, `noise` (mean shuffle distance), `p_value`.
+        Images without cells in either series are left out.
     """
     rows = []
     for image_id in image_ids:
         a = _subsample(e_ref[ref_images == image_id], max_cells, rng)
         b = _subsample(e_test[test_images == image_id], max_cells, rng)
+        if len(a) == 0 or len(b) == 0:
+            continue  # no cells in one series (e.g. image skipped by FlagImage)
         observed = ot_distance(a, b)
         null = ot_shuffle_null(a, b, rng, n_shuffles)
         rows.append(
@@ -409,6 +412,8 @@ def multivariate_yardstick(
     for well_a, well_b in pairs:
         a = _subsample(e_ref[ref_wells == well_a], max_cells, rng)
         b = _subsample(e_ref[ref_wells == well_b], max_cells, rng)
+        if len(a) == 0 or len(b) == 0:
+            continue
         rows.append(
             {
                 "well_a": well_a,

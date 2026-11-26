@@ -253,3 +253,15 @@ def test_replicate_groups_from_several_columns(tmp_path):
     sets = choose_sets(wells, None, None, 2, np.random.default_rng(0))
     assert list(sets["group"]) == ["A549 24", "A549 48"]
     assert list(sets["n_wells"]) == [2, 2]
+
+
+def test_multivariate_per_image_skips_images_without_cells():
+    rng = np.random.default_rng(0)
+    e_ref = rng.normal(size=(6, 2))
+    e_test = rng.normal(size=(3, 2))
+    ref_images = np.array(["a"] * 3 + ["b"] * 3)
+    test_images = np.array(["a"] * 3)
+    table = dist.multivariate_per_image(
+        e_ref, e_test, ref_images, test_images, ["a", "b"], rng, 5, None
+    )
+    assert table["image_id"].tolist() == ["a"]
