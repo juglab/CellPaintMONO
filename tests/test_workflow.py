@@ -97,6 +97,14 @@ def test_validate_joins_reports_broken_links():
     assert any("Count_Nuclei" in e for e in errors)
 
 
+def test_validate_joins_accepts_skipped_image_sets():
+    export = merge_exports([fov_export("P1", "A01", 1, 2), fov_export("P1", "A01", 2, 0)])
+    export.image.loc[export.image["Metadata_Site"] == 2, ["Count_Nuclei", "Count_Cells"]] = np.nan
+    assert validate_joins(export).errors == []
+    export.image.loc[export.image["Metadata_Site"] == 1, "Count_Nuclei"] = np.nan
+    assert any("Count_Nuclei" in e for e in validate_joins(export).errors)
+
+
 def test_drop_experiment_wide_values():
     experiment, removed = drop_experiment_wide_values(
         fov_export("P1", "A01", 1, 1).experiment

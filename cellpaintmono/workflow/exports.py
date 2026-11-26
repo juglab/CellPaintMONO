@@ -230,7 +230,10 @@ def validate_joins(export: Export, image_keys: list[str] = IMAGE_KEYS) -> JoinRe
             counts = table.groupby("ImageNumber").size()
             expected = image.set_index("ImageNumber")[count_column]
             observed = counts.reindex(expected.index, fill_value=0)
-            mismatched = (observed != expected).sum()
+            # An image set skipped by FlagImage ("Skip image set if flagged") has no
+            # count and no rows; that is consistent, not a broken join.
+            skipped = expected.isna() & (observed == 0)
+            mismatched = ((observed != expected) & ~skipped).sum()
             if mismatched:
                 report.errors.append(
                     f"{name}: row count differs from {count_column} "
