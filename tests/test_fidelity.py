@@ -17,6 +17,7 @@ from cellpaintmono.fidelity.profiles import (
     hit_rate,
     remove_global_offset,
     retrieval,
+    standardise,
 )
 
 CHANNELS = ["DNA", "ER", "RNA", "AGP", "Mito"]
@@ -265,3 +266,16 @@ def test_multivariate_per_image_skips_images_without_cells():
         e_ref, e_test, ref_images, test_images, ["a", "b"], rng, 5, None
     )
     assert table["image_id"].tolist() == ["a"]
+
+
+def test_match_objects_ignores_objects_without_centroid():
+    ref = objects("img", [[0, 0], [np.nan, np.nan], [100, 100]])
+    test = objects("img", [[1, 0], [100, 102]])
+    pairs = match_objects(ref, test, max_distance=8, image_ids=["img"])
+    assert pairs["ref_object"].tolist() == [1, 3]
+
+
+def test_standardise_fills_missing_values():
+    ref = pd.DataFrame({"f": [1.0, 2.0, 3.0], "g": [1.0, np.nan, 2.0]}, index=list("abc"))
+    z_ref, z_test = standardise(ref, ref.copy())
+    assert not z_ref.isna().any().any() and not z_test.isna().any().any()

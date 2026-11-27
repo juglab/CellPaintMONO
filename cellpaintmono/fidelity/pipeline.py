@@ -35,6 +35,7 @@ from .io import (
     restrict_to_images,
 )
 from .matching import (
+    LOCATION,
     match_objects,
     matched_mask,
     pair_through_parent,
@@ -190,6 +191,14 @@ def prepare(config: FidelityConfig) -> FidelityData:
             image_ids,
         )
         for comp in config.compartments
+        # The primary compartment must have centroids; others are matched
+        # independently (for the segmentation figure) only if they have them.
+        if comp == primary
+        or all(
+            c in t
+            for t in (reference.objects[comp], test.objects[comp])
+            for c in LOCATION
+        )
     }
     paired_objects = {}
     for comp in config.compartments:
@@ -572,9 +581,15 @@ def run_profiles(data: FidelityData) -> dict[str, pd.DataFrame]:
         test_wells = data.test.objects[comp][WELL_ID].to_numpy()
         ref_parts.append(well_profiles(data.z(comp, "ref"), ref_wells, feats, comp))
         test_parts.append(well_profiles(data.z(comp, "test"), test_wells, feats, comp))
-    order = list(dict.fromkeys(data.reference.image[WELL_ID]))
-    ref = pd.concat(ref_parts, axis=1).loc[order]
+    ref = pd.concat(ref_parts, axis=1)
     test = pd.concat(test_parts, axis=1)
+    # Wells without cells in either series (e.g. all cells killed) have no profile.
+    order = [
+        w
+        for w in dict.fromkeys(data.reference.image[WELL_ID])
+        if w in ref.index and w in test.index
+    ]
+    ref = ref.loc[order]
     ref, test = standardise(ref, test)
     corr = retrieval(ref, test)
     corr_offset = retrieval(ref, remove_global_offset(ref, test))
