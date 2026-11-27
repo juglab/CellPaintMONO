@@ -22,6 +22,9 @@ two additions the fidelity code needs:
   belongs to nucleus k; Cytoplasm agrees (Parent_Cells == Parent_Nuclei). Checked: same
   object numbers in both tables. (Parent_CellsIncludingEdges is not used: CellProfiler
   writes 0 there for the odd cell.)
+- Metadata_Plate for cpg0036 set to the plate folder name (e.g. FMP_HepG2_B1001_R1):
+  the four sites all name their plates B1001_R1..R4, so FOVs of different sites would
+  share keys.
 - Metadata_control (True for wells with a Metadata_control_type, e.g. negcon), so
   control wells are not drawn as replicate sets.
 
@@ -184,6 +187,8 @@ def merge(root, index):
         exports = []
         for folder in folders:
             export = read_export(folder)
+            if exp == "cpg0036":  # sites reuse plate names (B1001_R1..R4): use the folder name
+                export.image["Metadata_Plate"] = Path(folder).parts[-3]
             export.objects = {k: v for k, v in export.objects.items() if k in COMPARTMENTS}
             exports.append(export)
         merged = merge_exports(exports)
