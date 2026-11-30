@@ -29,7 +29,7 @@ else
     unit=$task
 fi
 u() { field "$plan/units.tsv" "$unit" "$1"; }
-out=$(u out_dir); image=$(u image); rename=$(u rename)
+out=$(u out_dir); image=$(u image); rename=$(u rename); keep=$(u keep); float32=$(u float32)
 read -r -a cp_args <<< "$(u cp_args)"
 binds=(); b=$(u binds); [ -n "$b" ] && binds=(-B "$b")
 mkdir -p "$out/logs"
@@ -48,19 +48,21 @@ run() {
 cp_python() { run sh -c 'head -n 1 "$(command -v cellprofiler)"' | sed -e 's/^#! *//' -e 's/^\/usr\/bin\/env  *//'; }
 
 echo "host: $(hostname)  job: ${SLURM_JOB_ID:-none}  step: $step  task: $task  unit: $unit  start: $(date -Is)"
-echo "unit: $(u plate_dir) [$(u series)]  CellProfiler $(u version)"
+echo "unit: $(u plate_dir) [$(u series), $(u dtype)]  CellProfiler $(u version)"
 
 case $step in
 illum)
     [ -f "$out/illum/DONE" ] && { echo "already done"; exit 0; }
     rm -rf "$out/illum"; mkdir -p "$out/illum"
     py=$(cp_python)
-    run "$py" "$here/make_load_data.py" illum --input "$(u source_csv)" --output "$out/load_data_illum.csv"
+    run "$py" "$here/make_load_data.py" illum --input "$(u source_csv)" --output "$out/load_data_illum.csv" \
+        --keep "$keep" --float32 "$float32"
     run cellprofiler ${cp_args[@]+"${cp_args[@]}"} -c -r -p "$(u illum_pipe)" \
         --data-file "$out/load_data_illum.csv" -o "$out/illum" > "$out/logs/illum.log" 2>&1 \
         || { tail -n 40 "$out/logs/illum.log"; exit 1; }
     run "$py" "$here/make_load_data.py" analysis --input "$(u source_csv)" \
-        --output "$out/load_data_analysis.csv" --illum_dir "$out/illum" --rename "$rename"
+        --output "$out/load_data_analysis.csv" --illum_dir "$out/illum" --rename "$rename" \
+        --keep "$keep" --float32 "$float32"
     sha256sum "$(u illum_pipe)" "$(u analysis_pipe)" > "$out/illum/pipelines.sha256"
     touch "$out/illum/DONE" ;;
 analysis)

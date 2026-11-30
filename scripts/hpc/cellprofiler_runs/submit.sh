@@ -2,6 +2,7 @@
 # Plan and submit the CellProfiler runs of one experiment (run on the login node).
 #
 #   scripts/hpc/cellprofiler_runs/submit.sh <cpg0000|cpg0029|cpg0036|cpg0039> [--root DIR]
+#       [--predictions DIR] [--series original,microsplit]      (options passed to plan.py)
 #
 # Three Slurm arrays, each waiting for the previous one: illum (one task per plate folder
 # and series), analysis (one task per chunk of FOVs), merge (one task per plate folder and
@@ -9,12 +10,15 @@
 # Environment: MAX_RUNNING (simultaneous analysis tasks, default 100), PARTITION (cpuq).
 
 set -euo pipefail
-exp=${1:?usage: submit.sh <experiment> [--root DIR]}; shift
+exp=${1:?usage: submit.sh <experiment> [--root DIR] [--predictions DIR] [--series LIST]}; shift
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=/project/cell_paint_mono/cellprofiler_runs
-[ "${1:-}" = --root ] && root=$2
+args=("$@")
+while [ $# -gt 0 ]; do
+    case $1 in --root) root=$2; shift 2 ;; --predictions|--series) shift 2 ;; *) echo "unknown option: $1" >&2; exit 2 ;; esac
+done
 
-python3 "$here/plan.py" "$exp" --root "$root"
+python3 "$here/plan.py" "$exp" --root "$root" ${args[@]+"${args[@]}"}
 plan=$root/$exp/plan
 source "$plan/resources.env"
 n_units=$(($(wc -l < "$plan/units.tsv") - 1))

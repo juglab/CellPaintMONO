@@ -9,6 +9,11 @@ illumination functions and are dropped: every series computes its own (DECISIONS
     analysis: all rows (or the first --rows) + Illum columns for every <plate>_Illum<name>.npy
               found in --illum_dir                    -> input of the analysis pipeline
 
+--keep lists the image columns the pipelines use (cellprofiler_pipelines/channels.json);
+the others (channels MicroSplit did not unmix) are left out, because LoadData loads every
+image column it is given. --float32 lists the float32 predicted channels: they are named
+<name>Float32 (after --rename), the input of the float32/ pipelines' ImageMath rescaling.
+
 Standard library only; runs with the Python inside the CellProfiler image.
 """
 
@@ -26,14 +31,23 @@ def main():
     parser.add_argument("--illum_dir", help="Folder with <plate>_Illum<name>.npy")
     parser.add_argument("--rows", type=int, help="Analysis rows to keep (default: all)")
     parser.add_argument("--rename", default="", help="old=new image names, comma-separated")
+    parser.add_argument("--keep", default="", help="image columns to keep (default: all), comma-separated")
+    parser.add_argument("--float32", default="", help="image columns loaded as <name>Float32, comma-separated")
     args = parser.parse_args()
     renames = dict(pair.split("=") for pair in args.rename.split(",") if pair)
+    keep = set(filter(None, args.keep.split(",")))
+    float32 = set(filter(None, args.float32.split(",")))
+    if keep and not float32 <= keep:
+        sys.exit("--float32 channels not in --keep: " + ",".join(sorted(float32 - keep)))
 
     with open(args.input, newline="") as handle:
         rows = list(csv.DictReader(handle))
     if args.mode == "analysis" and args.rows:
         rows = rows[: args.rows]
 
+    missing = sorted(c for c in keep | float32 if "URL_" + c not in rows[0])
+    if missing:
+        sys.exit("no image columns for " + ",".join(missing) + " in " + args.input)
     out_rows = []
     for row in rows:
         out = {}
@@ -41,7 +55,9 @@ def main():
             if key.startswith("URL_Illum"):
                 continue
             if key.startswith("URL_"):
-                name = renames.get(key[4:], key[4:])
+                if keep and key[4:] not in keep:
+                    continue
+                name = renames.get(key[4:], key[4:]) + ("Float32" if key[4:] in float32 else "")
                 if not os.path.isfile(value):
                     sys.exit("missing image: " + value)
                 out["PathName_" + name] = os.path.dirname(value)

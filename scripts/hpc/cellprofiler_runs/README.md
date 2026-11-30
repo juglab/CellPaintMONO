@@ -2,25 +2,45 @@
 
 Runs each experiment's own CellProfiler pipelines, in its paper's CellProfiler version, on
 both series of our subset: Original (`load_data_with_illum_original.csv`) and MicroSplit
-(`load_data_with_illum.csv`) in every plate folder under `/project/cell_paint_mono/predictions/`.
-Same steps as the level 2 tests (`workflow_tests/cp_versions/level2/`), scaled out with
-Slurm arrays.
+(`load_data_with_illum.csv`) in every plate folder of a prediction tree
+(default `/project/cell_paint_mono/predictions/`, `--predictions` for another, e.g.
+`predictions_posterior/mmse`). Same steps as the level 2 tests
+(`workflow_tests/cp_versions/level2/`), scaled out with Slurm arrays.
 
-| Experiment | CellProfiler | Image | Illum pipeline | Analysis pipeline |
-|---|---|---|---|---|
-| cpg0000 | 4.0.6 | official | CPJUMP1 `illum_without_batchfile` | CPJUMP1 `analysis_without_batchfile_406` |
-| cpg0029 | 4.2.4 | official | deposited, per batch (from the image path) | deposited, per batch |
-| cpg0036 | 4.1.3 | official | `cellprofiler_pipelines/cpg0036/` (JUMP v3 reconstruction) | same folder |
-| cpg0039 | 4.2.5 | + RunCellpose (`containers/`) | `cellprofiler_pipelines/cpg0039/` | deposited, per batch (AgNP: images renamed to GFP / PropidiumIodide) |
+| Experiment | CellProfiler | Image | Pipelines (sources) |
+|---|---|---|---|
+| cpg0000 | 4.0.6 | official | CPJUMP1 `illum_without_batchfile`, `analysis_without_batchfile_406` |
+| cpg0029 | 4.2.4 | official | deposited, per batch (from the image path) |
+| cpg0036 | 4.1.3 | official | `cellprofiler_pipelines/cpg0036/` (JUMP v3 reconstruction) |
+| cpg0039 | 4.2.5 | + RunCellpose (`containers/`) | illum `cellprofiler_pipelines/cpg0039/`, analysis deposited per batch (AgNP: images renamed to GFP / PropidiumIodide) |
+
+**Pipelines and channels** (since 2026-11-27): the runs use the generated copies in
+`cellprofiler_pipelines/` (see its README), which keep only the channels MicroSplit unmixes
+(plus cpg0029's real brightfield):
+
+- `biological_channels/` for the original series and for uint16 predictions;
+- `float32/` for float32 predictions (an ImageMath step per predicted channel divides by
+  65535, as CellProfiler does when it loads uint16).
+
+`plan.py` reads the dtype from the TIFF header of each plate folder's first predicted image
+and picks the folder per unit (`dtype` column of `units.tsv`). `make_load_data.py` keeps only
+the image columns in `channels.json` (`keep`) and names float32 predictions
+`<name>Float32` (`float32`), the input of the ImageMath step. The first full run
+(2026-11-24, uint16 MMSE tree) used the unmodified source pipelines with all channels.
 
 Illumination functions: our own, per plate folder and series, from that folder's FOVs
 (never the deposited ones). The `URL_Illum*` columns of the input files are ignored.
+
+Check of the pipeline variants and of this runner on a few FOVs: `float32_check/`.
 
 ## Run (on hnode02)
 
 ```
 cd ~/Desktop/repos/CellPaintMONO
 scripts/hpc/cellprofiler_runs/submit.sh cpg0039      # likewise cpg0000, cpg0029, cpg0036
+# another prediction tree, own output root, one series only:
+scripts/hpc/cellprofiler_runs/submit.sh cpg0039 --root /project/cell_paint_mono/cellprofiler_runs_posterior/sample_0 \
+    --predictions /project/cell_paint_mono/predictions_posterior/sample_0 --series microsplit
 ```
 
 `submit.sh` writes the plan (`plan.py`) and submits three arrays, each waiting for the

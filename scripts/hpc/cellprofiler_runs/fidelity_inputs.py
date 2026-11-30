@@ -84,8 +84,10 @@ EXPERIMENTS = {
         well_pairs="same_plate",
         replicate={}),  # no plate maps in Image.csv: replicate step is skipped
     "cpg0039": dict(
-        group=lambda parts, pipe: {"2021_10_08_AgNPViability": "AgNP",
-                                   "2022_06_07_DILI": "DILI"}[Path(pipe).parent.name],
+        # batch in the pipeline path: deposited .../<batch>/analysis.cppipe (first run) or
+        # cellprofiler_pipelines/<variant>/cpg0039/<batch>_analysis.cppipe
+        group=lambda parts, pipe: next(name for batch, name in (("2021_10_08_AgNPViability", "AgNP"),
+                                                                ("2022_06_07_DILI", "DILI")) if batch in pipe),
         channels=["CorrGFP", "CorrPI"],
         exclude=["RescaleIntensity"],
         well_pairs="same_plate",
