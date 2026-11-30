@@ -1,11 +1,22 @@
 # CellProfiler runs of the four experiments
 
 Runs each experiment's own CellProfiler pipelines, in its paper's CellProfiler version, on
-both series of our subset: Original (`load_data_with_illum_original.csv`) and MicroSplit
-(`load_data_with_illum.csv`) in every plate folder of a prediction tree
-(default `/project/cell_paint_mono/predictions/`, `--predictions` for another, e.g.
-`predictions_posterior/mmse`). Same steps as the level 2 tests
-(`workflow_tests/cp_versions/level2/`), scaled out with Slurm arrays.
+our subset, scaled out with Slurm arrays (same steps as the level 2 tests,
+`workflow_tests/cp_versions/level2/`).
+
+**Runs.** A run is one series of images of one experiment:
+
+- `original`: the original images (`load_data_with_illum_original.csv`). Run **once** per
+  experiment and shared by every prediction run.
+- a prediction run (`mmse`, `sample_0` ... `sample_4`): the MicroSplit predictions of one
+  prediction tree (`load_data_with_illum.csv`), by default
+  `/project/cell_paint_mono/predictions_posterior/<run>`.
+
+The original run records a checksum of every plate folder's original LoadData CSV
+(`original/<experiment>/plan/original_csvs.tsv`). A prediction run is only planned when its
+tree's original CSVs are byte-identical, so every prediction run is compared with exactly
+the originals that were run. (All posterior trees share their originals; the older uint16
+tree `predictions/` does not, for cpg0029, and would need its own originals run.)
 
 | Experiment | CellProfiler | Image | Pipelines (sources) |
 |---|---|---|---|
@@ -28,7 +39,7 @@ the image columns in `channels.json` (`keep`) and names float32 predictions
 `<name>Float32` (`float32`), the input of the ImageMath step. The first full run
 (2026-11-24, uint16 MMSE tree) used the unmodified source pipelines with all channels.
 
-Illumination functions: our own, per plate folder and series, from that folder's FOVs
+Illumination functions: our own, per plate folder and run, from that folder's FOVs
 (never the deposited ones). The `URL_Illum*` columns of the input files are ignored.
 
 Check of the pipeline variants and of this runner on a few FOVs: `float32_check/`.
@@ -37,19 +48,24 @@ Check of the pipeline variants and of this runner on a few FOVs: `float32_check/
 
 ```
 cd ~/Desktop/repos/CellPaintMONO
-scripts/hpc/cellprofiler_runs/submit.sh cpg0039      # likewise cpg0000, cpg0029, cpg0036
-# another prediction tree, own output root, one series only:
-scripts/hpc/cellprofiler_runs/submit.sh cpg0039 --root /project/cell_paint_mono/cellprofiler_runs_posterior/sample_0 \
-    --predictions /project/cell_paint_mono/predictions_posterior/sample_0 --series microsplit
+# once per experiment: the original images (any posterior tree has the same originals)
+scripts/hpc/cellprofiler_runs/submit.sh cpg0039 original --predictions /project/cell_paint_mono/predictions_posterior/mmse
+# then each prediction run (tree: predictions_posterior/<run>, or --predictions TREE)
+scripts/hpc/cellprofiler_runs/submit.sh cpg0039 mmse
+scripts/hpc/cellprofiler_runs/submit.sh cpg0039 sample_0      # ... sample_4
 ```
+
+Likewise cpg0000, cpg0029, cpg0036. A prediction run can be submitted as soon as the
+original run is *planned* (it does not wait for its results). Replanning a run name from
+another tree is refused (`plan/run.json`); use a new run name.
 
 `submit.sh` writes the plan (`plan.py`) and submits three arrays, each waiting for the
 previous one:
 
-1. `illum`: one task per plate folder and series. Illum pipeline on all FOVs, then the
-   analysis LoadData with the new Illum columns.
+1. `illum`: one task per plate folder. Illum pipeline on all FOVs, then the analysis
+   LoadData with the new Illum columns.
 2. `analysis`: one task per chunk of FOVs (`-f first -l last` on that LoadData).
-3. `merge`: one task per plate folder and series. Merges the chunks with
+3. `merge`: one task per plate folder. Merges the chunks with
    `cellpaintmono.workflow.merge_exports` (join checks) and checks that every FOV is there.
 
 Each task writes a `DONE` file and is skipped when it exists. To retry failed tasks, run
@@ -57,14 +73,19 @@ Each task writes a `DONE` file and is skipped when it exists. To retry failed ta
 
 ## Output
 
-`/project/cell_paint_mono/cellprofiler_runs/<experiment>/`:
+`/project/cell_paint_mono/cellprofiler_runs/<run>/<experiment>/` (`--runs_root` for another
+root):
 
-- `plan/units.tsv`, `plan/chunks.tsv`: what runs where.
-- `<plate folder>/<series>/illum/`: illumination functions, pipeline checksums.
-- `<plate folder>/<series>/chunks/<first>-<last>/`: per-chunk exports and `analysis.log`.
-- `<plate folder>/<series>/merged/`: one export per plate folder and series, input of the
-  feature fidelity analysis (`scripts/fidelity/`).
+- `plan/units.tsv`, `plan/chunks.tsv`: what runs where; `plan/run.json`: the prediction
+  tree; `plan/original_csvs.tsv` (original run only): checksums of the original CSVs.
+- `<plate folder>/illum/`: illumination functions, pipeline checksums.
+- `<plate folder>/chunks/<first>-<last>/`: per-chunk exports and `analysis.log`.
+- `<plate folder>/merged/`: one export per plate folder, input of the feature fidelity
+  analysis (`scripts/fidelity/`).
 - `slurm_logs/`.
+
+The first full run (2026-11-24, uint16 MMSE tree, unmodified pipelines, the older layout
+with both series in one root) is in `/project/cell_paint_mono/cellprofiler_runs_old_pipelines/`.
 
 Notes from the first full run (2026-11-24):
 
@@ -73,16 +94,21 @@ Notes from the first full run (2026-11-24):
   empty counts and have no objects; the merge check accepts that (0 to 5 FOVs per plate,
   the same FOVs in both series).
 
-## Feature fidelity (after all merges are done)
+## Feature fidelity: dataset comparison (original vs one prediction run)
+
+After the merges of the original run and of the prediction run:
 
 ```
-scripts/hpc/cellprofiler_runs/submit_fidelity.sh          # all groups; or give group indices
+scripts/hpc/cellprofiler_runs/submit_fidelity.sh mmse          # all groups; or give group indices
+scripts/hpc/cellprofiler_runs/submit_fidelity.sh sample_0      # ...
 ```
 
-`fidelity_inputs.py plan` defines the fidelity groups (plate folders analysed with the
-same pipeline and compared together), writes `<root>/fidelity_groups.tsv` and one config
-per group to `configs/fidelity/<experiment>/<group>.yaml`. Units without `merged/DONE`
-are left out with a message, so run it again once everything is merged.
+`fidelity_inputs.py plan <run>` defines the fidelity groups (plate folders analysed with the
+same pipeline and compared together), pairing the plate folders of `original` and `<run>`. A
+group is planned only when all its plate folders are merged in both runs (the others are
+listed), so run it again once everything is merged. It writes
+`<runs_root>/<run>/fidelity/groups.tsv` and one config per group in
+`<runs_root>/<run>/fidelity/configs/<experiment>/<group>.yaml`.
 
 | Experiment | Groups | Channels compared (the ones MicroSplit predicted) |
 |---|---|---|
@@ -92,9 +118,21 @@ are left out with a message, so run it again once everything is merged.
 | cpg0039 | batch (2: AgNP, DILI) | CorrGFP, CorrPI |
 
 Then two arrays: `merge` (the group's plate exports into
-`<root>/<experiment>/fidelity_inputs/<group>/{original,microsplit}/`, with
-`Cells.Parent_Nuclei` added for cpg0036 and a `Metadata_control` flag where the plate
-map has `Metadata_control_type`) and `fidelity` (`scripts/fidelity/run_all.py`, outputs
-in `/project/cell_paint_mono/fidelity/<experiment>/<group>/`). The feature groups of the
-summary table are the same for every experiment, so the summaries can be compared
-(`scripts/fidelity/compare_experiments.py`, after the fidelity jobs).
+`<runs_root>/<run>/<experiment>/fidelity_inputs/<group>/` and, once for all prediction runs,
+`<runs_root>/original/<experiment>/fidelity_inputs/<group>/`, with `Cells.Parent_Nuclei` and
+plate folder names as `Metadata_Plate` added for cpg0036 and a `Metadata_control` flag where
+the plate map has `Metadata_control_type`) and `fidelity` (`scripts/fidelity/run_all.py`,
+outputs in `/project/cell_paint_mono/fidelity/dataset/<run>/<experiment>/<group>/`). The
+shared original inputs are protected by a file lock (two runs' merges can run at the same
+time) and their `DONE` lists the plate folders; a reuse with other folders is refused.
+
+The feature groups of the summary table are the same for every experiment, so the
+summaries can be compared: `scripts/fidelity/compare_experiments.py --run <run>` (after the
+fidelity jobs; outputs in `fidelity/dataset/<run>/comparison/`).
+
+Comparing the posterior runs of a dataset with each other (`fidelity/posterior/`) is not
+implemented yet.
+
+Layout check of these scripts on the first run's outputs (symlinked into the new layout,
+concurrent merges of two runs sharing the originals):
+`/project/cell_paint_mono/cellpaintmono/workflow_tests/run_layout_check/`.

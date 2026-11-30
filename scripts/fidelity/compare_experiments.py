@@ -1,10 +1,14 @@
 """Compare feature fidelity across experiments and groups.
 
-Reads the summary tables of every fidelity group listed in fidelity_groups.tsv
-(written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py) and puts them side by side.
+Reads the summary tables of every fidelity group of one prediction run (groups.tsv
+written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py) and puts them side by side.
 Only summary tables are combined, never the per-cell features.
 
-    python scripts/fidelity/compare_experiments.py [--groups TSV] [--fidelity_dir DIR] [--output DIR]
+    python scripts/fidelity/compare_experiments.py --run RUN [--output DIR]
+    python scripts/fidelity/compare_experiments.py --groups TSV --fidelity_dir DIR --output DIR
+
+--run reads <runs>/<run>/fidelity/groups.tsv and the results in
+/project/cell_paint_mono/fidelity/dataset/<run>/, and writes to <that>/comparison/.
 
 Outputs in <output>/tables/:
 
@@ -29,8 +33,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-GROUPS_TSV = Path("/project/cell_paint_mono/cellprofiler_runs/fidelity_groups.tsv")
-FIDELITY_DIR = Path("/project/cell_paint_mono/fidelity")
+RUNS = Path("/project/cell_paint_mono/cellprofiler_runs")
+FIDELITY_DIR = Path("/project/cell_paint_mono/fidelity/dataset")
 
 
 def read_groups(path):
@@ -113,10 +117,18 @@ def bars(table, columns, title, ylabel, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--groups", type=Path, default=GROUPS_TSV)
-    parser.add_argument("--fidelity_dir", type=Path, default=FIDELITY_DIR)
-    parser.add_argument("--output", type=Path, default=FIDELITY_DIR / "comparison")
+    parser.add_argument("--run", help="prediction run (mmse, sample_0, ...): sets the defaults below")
+    parser.add_argument("--runs_root", type=Path, default=RUNS)
+    parser.add_argument("--groups", type=Path)
+    parser.add_argument("--fidelity_dir", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.run:
+        args.groups = args.groups or args.runs_root / args.run / "fidelity" / "groups.tsv"
+        args.fidelity_dir = args.fidelity_dir or FIDELITY_DIR / args.run
+    if not (args.groups and args.fidelity_dir):
+        parser.error("give --run, or --groups and --fidelity_dir")
+    args.output = args.output or args.fidelity_dir / "comparison"
 
     found, missing = load(args.fidelity_dir, read_groups(args.groups))
     for name in missing:
