@@ -41,6 +41,10 @@ def match_objects(
     pandas.DataFrame
         Columns `image_id`, `ref_object`, `test_object`, `distance`.
     """
+    # Objects without a centroid (CellProfiler leaves empty objects unmeasured)
+    # cannot be matched.
+    reference = reference.dropna(subset=LOCATION)
+    test = test.dropna(subset=LOCATION)
     ref_groups = dict(tuple(reference.groupby(IMAGE_ID)))
     test_groups = dict(tuple(test.groupby(IMAGE_ID)))
     parts = []

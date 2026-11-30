@@ -7,6 +7,7 @@ call these functions and write the tables and figures.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from .features import (
     annotate_features,
     detect_channels,
     filter_for_distances,
+    is_feature,
     select_features,
 )
 from .io import (
@@ -33,6 +35,7 @@ from .io import (
     restrict_to_images,
 )
 from .matching import (
+    LOCATION,
     match_objects,
     matched_mask,
     pair_through_parent,
@@ -47,8 +50,20 @@ from .profiles import (
     standardise,
     well_profiles,
 )
+from .replicates import (
+    GROUP,
+    IMAGE_COMPARTMENT,
+    REPLICATE_SET,
+    choose_sets,
+    group_scale,
+    is_image_feature,
+    set_distances,
+    summarise,
+    well_table,
+)
 from .spread import spread_ratios
 
+logger = logging.getLogger(__name__)
 UNIVARIATE_DISTORTION_FAMILIES = ("Intensity", "Granularity", "Radial distrib.")
 
 
@@ -176,6 +191,14 @@ def prepare(config: FidelityConfig) -> FidelityData:
             image_ids,
         )
         for comp in config.compartments
+        # The primary compartment must have centroids; others are matched
+        # independently (for the segmentation figure) only if they have them.
+        if comp == primary
+        or all(
+            c in t
+            for t in (reference.objects[comp], test.objects[comp])
+            for c in LOCATION
+        )
     }
     paired_objects = {}
     for comp in config.compartments:
@@ -558,9 +581,15 @@ def run_profiles(data: FidelityData) -> dict[str, pd.DataFrame]:
         test_wells = data.test.objects[comp][WELL_ID].to_numpy()
         ref_parts.append(well_profiles(data.z(comp, "ref"), ref_wells, feats, comp))
         test_parts.append(well_profiles(data.z(comp, "test"), test_wells, feats, comp))
-    order = list(dict.fromkeys(data.reference.image[WELL_ID]))
-    ref = pd.concat(ref_parts, axis=1).loc[order]
+    ref = pd.concat(ref_parts, axis=1)
     test = pd.concat(test_parts, axis=1)
+    # Wells without cells in either series (e.g. all cells killed) have no profile.
+    order = [
+        w
+        for w in dict.fromkeys(data.reference.image[WELL_ID])
+        if w in ref.index and w in test.index
+    ]
+    ref = ref.loc[order]
     ref, test = standardise(ref, test)
     corr = retrieval(ref, test)
     corr_offset = retrieval(ref, remove_global_offset(ref, test))
@@ -624,6 +653,160 @@ def run_spread(data: FidelityData) -> dict[str, pd.DataFrame]:
     return {
         "spread_ratios": pd.concat(ratios, ignore_index=True),
         "spread_values": pd.concat(values, ignore_index=True),
+    }
+
+
+def replicate_wells(data: FidelityData) -> pd.DataFrame | None:
+    """Group, replicate set and control flag of each well.
+
+    Parameters
+    ----------
+    data : FidelityData
+        Prepared data.
+
+    Returns
+    -------
+    pandas.DataFrame or None
+        Output of `replicates.well_table`; None if no metadata is configured
+        and `Image.csv` has no replicate column.
+    """
+    cfg = data.config
+    image = data.reference.image
+    if cfg.replicate_metadata is None and cfg.replicate_column not in image:
+        return None
+    group = cfg.replicate_group_column
+    if cfg.replicate_metadata is None and group is not None:
+        group = [
+            c for c in ([group] if isinstance(group, str) else group) if c in image
+        ]
+        group = group or None
+    return well_table(
+        image,
+        cfg.well_keys,
+        cfg.replicate_column,
+        group,
+        cfg.replicate_control_column,
+        cfg.replicate_metadata,
+        cfg.replicate_metadata_keys,
+    )
+
+
+def replicate_values(data: FidelityData, entry: str) -> dict[str, pd.DataFrame] | None:
+    """Values of one feature in both runs, with the well of each value.
+
+    Parameters
+    ----------
+    data : FidelityData
+        Prepared data.
+    entry : str
+        `Compartment:Feature`, or `Image:Feature` for `Image.csv`.
+
+    Returns
+    -------
+    dict of str to pandas.DataFrame or None
+        "ref" and "test" tables with `well_id` and `value` (one row per object,
+        or per image); None if the feature is not a numeric measurement of
+        both runs.
+    """
+    comp, feature = _split_feature(entry)
+    tables = {}
+    for series, run in (("ref", data.reference), ("test", data.test)):
+        table = run.image if comp == IMAGE_COMPARTMENT else run.objects.get(comp)
+        if (
+            table is None
+            or feature not in table
+            or table[feature].dtype.kind not in "fi"
+        ):
+            return None
+        tables[series] = pd.DataFrame(
+            {
+                WELL_ID: table[WELL_ID].to_numpy(),
+                "value": table[feature].to_numpy(float),
+            }
+        )
+    if not is_feature(feature, data.config.exclude_images):
+        return None
+    if comp == IMAGE_COMPARTMENT and not is_image_feature(feature):
+        return None
+    return tables
+
+
+def run_replicates(data: FidelityData) -> dict[str, pd.DataFrame]:
+    """Replicate wells against all other wells of their group, per feature.
+
+    Parameters
+    ----------
+    data : FidelityData
+        Prepared data.
+
+    Returns
+    -------
+    dict of str to pandas.DataFrame
+        `replicate_sets` (sets analysed), `replicate_distances` (W1 of each
+        replicate to the rest and between replicates, per feature and series,
+        in units of the reference spread of the group) and `replicate_summary`
+        (medians and separation). Empty if no replicate metadata is available.
+    """
+    cfg = data.config
+    wells = replicate_wells(data)
+    if wells is None:
+        logger.warning(
+            "No replicate metadata (%r not in Image.csv, no replicate_metadata);"
+            " skipping the replicate step",
+            cfg.replicate_column,
+        )
+        return {}
+    rng = np.random.default_rng(cfg.seed)
+    sets = choose_sets(
+        wells, cfg.replicate_sets, cfg.max_replicate_sets, cfg.min_replicates, rng
+    )
+    if sets.empty:
+        logger.warning("No replicate set with %d or more wells", cfg.min_replicates)
+        return {}
+    group_of = dict(zip(wells[WELL_ID], wells[GROUP], strict=True))
+    rows = []
+    for entry in cfg.replicate_features:
+        values = replicate_values(data, entry)
+        if values is None:
+            logger.warning(
+                "Replicate feature %s is not a numeric measurement in both runs; skipped",
+                entry,
+            )
+            continue
+        comp, feature = _split_feature(entry)
+        for (group, set_name), set_rows in sets.groupby([GROUP, REPLICATE_SET]):
+            reps = set_rows["wells"].iloc[0].split(";")
+            rest = [w for w, g in group_of.items() if g == group and w not in reps]
+            in_group = values["ref"][WELL_ID].map(group_of).eq(group).to_numpy()
+            scale = group_scale(values["ref"]["value"].to_numpy()[in_group])
+            for series, table in values.items():
+                d = set_distances(
+                    table["value"].to_numpy(),
+                    table[WELL_ID].to_numpy(),
+                    reps,
+                    rest,
+                    scale,
+                )
+                rows.append(
+                    d.assign(
+                        **{
+                            GROUP: group,
+                            REPLICATE_SET: set_name,
+                            "compartment": comp,
+                            "feature": feature,
+                            "series": series,
+                        }
+                    )
+                )
+    if not rows:
+        return {"replicate_sets": sets}
+    distances = pd.concat(rows, ignore_index=True)
+    front = [GROUP, REPLICATE_SET, "compartment", "feature", "series"]
+    distances = distances[front + [c for c in distances if c not in front]]
+    return {
+        "replicate_sets": sets,
+        "replicate_distances": distances,
+        "replicate_summary": summarise(distances),
     }
 
 

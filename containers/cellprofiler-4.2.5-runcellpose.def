@@ -1,0 +1,65 @@
+# CellProfiler 4.2.5 + RunCellpose (cpg0039, CP-NF-3b).
+#
+# Base: official cellprofiler/cellprofiler:4.2.5 (Docker Hub digest
+# sha256:8ee98e528793cb2cce5f8e6d36fb4010d7fb85ea4c1f97acf3457ff6c06d9738), pulled to the
+# SIF below. Plugin: CellProfiler-plugins runcellpose.py @ ec1a85ed986f0a4c252e39046960bd10fc29f9a1
+# (2022-12-01), the last version whose settings match the cpg0039 pipelines. Python packages:
+# cellprofiler-4.2.5-runcellpose.requirements.txt (Cellpose 2.1.0, CPU PyTorch), installed
+# offline from pre-downloaded wheels; the image's own packages are pinned by
+# cellprofiler-4.2.5-runcellpose.constraints.txt so CellProfiler itself is unchanged.
+#
+# Build: scripts/hpc/build_runcellpose_image.sbatch (the build folder holds the wheels).
+# Use:   cellprofiler --plugins-directory /opt/cellprofiler-plugins -c -r -p <pipeline> ...
+
+Bootstrap: localimage
+From: /project/cell_paint_mono/containers/apptainer/cellprofiler-cellprofiler-4.2.5.img
+
+%files
+    /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose/wheels /opt/build/wheels
+    /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose/requirements.txt /opt/build/requirements.txt
+    /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose/constraints.txt /opt/build/constraints.txt
+    /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose/plugins/runcellpose.py /opt/cellprofiler-plugins/runcellpose.py
+
+%post
+    /opt/venv/bin/python -m pip install --no-index --no-cache-dir \
+        --find-links /opt/build/wheels -c /opt/build/constraints.txt -r /opt/build/requirements.txt
+    /opt/venv/bin/python -m pip freeze > /opt/build/pip_freeze.txt
+    rm -rf /opt/build/wheels
+    chmod -R a+rX /opt/cellprofiler-plugins /opt/build
+
+%environment
+    # Cellpose uses numba functions with cache=True; the image is read-only, so numba needs
+    # a writable cache folder (otherwise: "cannot cache function ... no locator available").
+    # The host's TMPDIR (e.g. /localscratch/<job>) is often not mounted, so take the first
+    # writable candidate.
+    if [ -z "${NUMBA_CACHE_DIR:-}" ]; then
+        for _d in "${TMPDIR:-}" /tmp /dev/shm "${HOME:-}"; do
+            if [ -n "$_d" ] && [ -d "$_d" ] && [ -w "$_d" ]; then
+                NUMBA_CACHE_DIR=$_d/numba_cache_$(id -u); break
+            fi
+        done
+        export NUMBA_CACHE_DIR
+    fi
+
+%test
+    for _d in "${TMPDIR:-}" /tmp /dev/shm "${HOME:-}"; do
+        if [ -n "$_d" ] && [ -d "$_d" ] && [ -w "$_d" ]; then
+            NUMBA_CACHE_DIR=$(mktemp -d -p "$_d") && break
+        fi
+    done
+    export NUMBA_CACHE_DIR
+    echo "NUMBA_CACHE_DIR=$NUMBA_CACHE_DIR"
+    /opt/venv/bin/python -c "import cellpose, torch, cv2; from cellpose import models; print('cellpose', cellpose.version if hasattr(cellpose, 'version') else '', 'torch', torch.__version__, 'cv2', cv2.__version__)"
+    cd /opt/cellprofiler-plugins && /opt/venv/bin/python -c "import runcellpose; print('RunCellpose plugin imports, cellpose', runcellpose.cellpose_ver)"
+
+%labels
+    cellprofiler 4.2.5
+    cellprofiler-plugins ec1a85ed986f0a4c252e39046960bd10fc29f9a1
+    runcellpose.py.sha256 160e9952fde994c3651032b9660b6570a629c57468aa4b04725d835de3e3bca4
+    cellpose 2.1.0
+    torch 1.13.1+cpu
+
+%help
+    CellProfiler 4.2.5 with the RunCellpose plugin (Cellpose 2.1.0, CPU) for cpg0039.
+    Run: cellprofiler --plugins-directory /opt/cellprofiler-plugins -c -r -p <pipeline> --data-file <csv> -o <out>
+    Installed package versions: /opt/build/pip_freeze.txt

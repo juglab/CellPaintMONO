@@ -1,0 +1,133 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/juglab/CellPaintMONO/main/nextflow_schema.json",
+    "title": "CellPaintMONO workflow parameters",
+    "description": "Headless CellProfiler extraction followed by CellPaintMONO analysis.",
+    "type": "object",
+    "$defs": {
+        "input_output_options": {
+            "title": "Input/output options",
+            "type": "object",
+            "required": [
+                "input",
+                "outdir"
+            ],
+            "properties": {
+                "input": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_input.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Image samplesheet, one row per field of view."
+                },
+                "image_root": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Folder that relative image paths in the samplesheet are resolved against."
+                },
+                "outdir": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "Folder for published results."
+                }
+            }
+        },
+        "cellprofiler_options": {
+            "title": "CellProfiler options",
+            "type": "object",
+            "properties": {
+                "illumination_cppipe": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.cppipe$",
+                    "description": "Illumination correction pipeline, run once per series and plate."
+                },
+                "analysis_cppipe": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.cppipe$",
+                    "description": "Analysis pipeline, run once per field of view."
+                },
+                "cellprofiler_container": {
+                    "type": "string",
+                    "description": "Override the CellProfiler container image. Defaults to the nf-core/cellpainting 4.2.8 image for the active container engine."
+                }
+            }
+        },
+        "analysis_options": {
+            "title": "Analysis options",
+            "type": "object",
+            "properties": {
+                "reference_series": {
+                    "type": "string",
+                    "description": "Series used as reference in the feature fidelity analysis. Fidelity is skipped unless both series are set."
+                },
+                "test_series": {
+                    "type": "string",
+                    "description": "Series compared against the reference in the feature fidelity analysis."
+                },
+                "reference_label": {
+                    "type": "string",
+                    "description": "Display name of the reference series. Defaults to the series name."
+                },
+                "test_label": {
+                    "type": "string",
+                    "description": "Display name of the test series. Defaults to the series name."
+                },
+                "worked_example_image": {
+                    "type": "string",
+                    "description": "Image id (<plate>_<well>_<site>) of the fidelity worked example."
+                },
+                "reference_exports": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_reference_exports.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Optional sheet of existing exports per series to compare the headless outputs with."
+                },
+                "compare_rtol": {
+                    "type": "number",
+                    "default": 1e-06,
+                    "description": "Relative tolerance of the comparison with reference exports."
+                },
+                "compare_atol": {
+                    "type": "number",
+                    "default": 1e-09,
+                    "description": "Absolute tolerance of the comparison with reference exports."
+                }
+            }
+        },
+        "generic_options": {
+            "title": "Generic options",
+            "type": "object",
+            "properties": {
+                "trace_report_suffix": {
+                    "type": "string",
+                    "hidden": true,
+                    "description": "Suffix of the trace, report and timeline file names. Defaults to the launch time."
+                }
+            }
+        }
+    },
+    "allOf": [
+        {
+            "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/cellprofiler_options"
+        },
+        {
+            "$ref": "#/$defs/analysis_options"
+        },
+        {
+            "$ref": "#/$defs/generic_options"
+        }
+    ]
+}

@@ -63,12 +63,12 @@ def save_figure(fig: plt.Figure, folder: str | Path, name: str) -> None:
     folder : str or pathlib.Path
         Output folder, created if needed.
     name : str
-        File name without extension.
+        File name without extension; may include a subfolder.
     """
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
+    path = Path(folder) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
-        fig.savefig(folder / f"{name}.{ext}", bbox_inches="tight")
+        fig.savefig(path.with_name(f"{path.name}.{ext}"), bbox_inches="tight")
 
 
 def _letter(ax: plt.Axes, letter: str) -> None:
@@ -648,4 +648,144 @@ def plot_spread(
         if k == 0:
             ax.legend()
     fig.tight_layout()
+    return fig
+
+
+REPLICATE_COLORS = [
+    "#2F6FDB",
+    "#D9622B",
+    "#1B9E77",
+    "#B23A8F",
+    "#C9A227",
+    "#5B4BB7",
+    "#7A7A7A",
+    "#3FA7C9",
+]
+
+
+def plot_replicates(
+    title: str,
+    replicate_wells: list[str],
+    rest_wells: list[str],
+    values: dict[str, dict[str, pd.DataFrame]],
+    summary: pd.DataFrame,
+    well_labels: dict | None = None,
+    labels: tuple[str, str] = ("original", "MicroSplit"),
+    n_bins: int = 40,
+    min_hist_values: int = 20,
+) -> plt.Figure:
+    """Histograms of each replicate well over the pooled rest of its group.
+
+    Parameters
+    ----------
+    title : str
+        Figure title (group and perturbation).
+    replicate_wells : list of str
+        Wells of the replicate set.
+    rest_wells : list of str
+        All other wells of the group.
+    values : dict
+        `Compartment:Feature` to {"ref", "test"} tables with `well_id` and
+        `value` (from `pipeline.replicate_values`).
+    summary : pandas.DataFrame
+        Rows of the `replicate_summary` table for this set.
+    well_labels : dict or None
+        Well id to display label.
+    labels : tuple of str
+        Reference and test names.
+    n_bins : int
+        Bins per histogram, shared by both series of a feature.
+    min_hist_values : int
+        A replicate well with fewer values (e.g. images of a well) is drawn as
+        ticks instead of a histogram.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        One row per feature; columns reference and test. Filled grey: the rest
+        of the group; one colour per replicate well, the same in both columns.
+        Values beyond the 0.5 to 99.5 percentile range fall in the edge bins.
+    """
+    use_style()
+    well_labels = well_labels or {}
+    colors = {
+        w: REPLICATE_COLORS[k % len(REPLICATE_COLORS)]
+        for k, w in enumerate(replicate_wells)
+    }
+    stats = summary.set_index(["compartment", "feature", "series"])
+    n = len(values)
+    fig, axes = plt.subplots(
+        n, 2, figsize=(9, 2.4 * n + 0.6), squeeze=False, sharey="row"
+    )
+    tick = 0.8 / max(len(replicate_wells), 1)
+    for i, (entry, tables) in enumerate(values.items()):
+        comp, feature = entry.split(":", 1)
+        group_values = np.concatenate(
+            [
+                t.loc[t["well_id"].isin(replicate_wells + rest_wells), "value"]
+                for t in tables.values()
+            ]
+        )
+        lo, hi = np.nanpercentile(group_values, [0.5, 99.5])
+        if not hi > lo:
+            lo, hi = lo - 0.5, hi + 0.5
+        bins = np.linspace(lo, hi, n_bins + 1)
+        for j, series in enumerate(("ref", "test")):
+            ax = axes[i, j]
+            t = tables[series]
+
+            def clipped(mask, t=t):
+                v = t.loc[mask, "value"].to_numpy(float)
+                return np.clip(v[~np.isnan(v)], lo, hi)
+
+            rest = clipped(t["well_id"].isin(rest_wells))
+            if len(rest):
+                ax.hist(
+                    rest,
+                    bins,
+                    density=True,
+                    color=LIGHT_REF_COLOR,
+                    label=f"rest of group ({len(rest_wells)} wells)",
+                )
+            for k, w in enumerate(replicate_wells):
+                v = clipped(t["well_id"] == w)
+                name = well_labels.get(w, w)
+                if len(v) >= min_hist_values:
+                    ax.hist(
+                        v,
+                        bins,
+                        density=True,
+                        histtype="step",
+                        lw=1.3,
+                        color=colors[w],
+                        label=name,
+                    )
+                elif len(v):
+                    ax.vlines(
+                        v,
+                        k * tick,
+                        (k + 0.8) * tick,
+                        transform=ax.get_xaxis_transform(),
+                        color=colors[w],
+                        lw=1.5,
+                        label=f"{name} (n={len(v)})",
+                    )
+            ax.set_xlim(lo, hi)
+            key = (comp, feature, series)
+            if key in stats.index:
+                s = stats.loc[key]
+                ax.set_title(
+                    f"{labels[j]}: W1 to rest {s['to_rest']:.2f}, "
+                    f"between replicates {s['between_replicates']:.2f}\n"
+                    f"separation {s['separation']:.1f}×"  # noqa: RUF001
+                )
+            else:
+                ax.set_title(labels[j])
+            ax.set_xlabel(f"{comp}: {feature}")
+            if j == 0:
+                ax.set_ylabel("density")
+            if i == 0 and j == 1:
+                ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1))
+    fig.suptitle(title, x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.5 / fig.get_figheight()))
     return fig

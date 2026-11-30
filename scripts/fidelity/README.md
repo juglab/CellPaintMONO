@@ -25,6 +25,8 @@ sbatch scripts/fidelity/run_fidelity.sh configs/fidelity/<exp>.yaml
 ```
 
 Steps can also run one at a time; `06_summary.py` needs the tables of steps 2 and 3.
+`07_replicates.py` needs the perturbation of each well (see *Replicates* below) and is
+skipped with a warning without it.
 `--reference_dir`, `--test_dir`, `--output_dir` and `--test_label` override the
 config, e.g. to compare several test series against one reference.
 
@@ -36,6 +38,7 @@ config, e.g. to compare several test series against one reference.
 | `04_profiles.py` | Do well profiles keep their identity? | `profile_*` | `profiles` |
 | `05_spread.py` | Is cell-to-cell variation kept per channel? | `spread_ratios`, `spread_values` | `spread` |
 | `06_summary.py` | Summary per feature group | `feature_group_summary` | |
+| `07_replicates.py` | Do replicates still stand out from the other wells? | `replicate_sets`, `replicate_distances`, `replicate_summary` | `replicates/<group>_<perturbation>` |
 
 Outputs go to `<output_dir>/tables/*.csv` and `<output_dir>/figures/*.{pdf,png}`.
 
@@ -66,6 +69,45 @@ Outputs go to `<output_dir>/tables/*.csv` and `<output_dir>/figures/*.{pdf,png}`
   offset; Spearman ρ of pairwise Euclidean well distances.
 - **Spread**: SD over matched cells, test / reference, of the mean intensity and the
   within-cell Std per channel; median shift of the mean intensity.
+
+## Replicates
+
+Replicates are the wells of one perturbation within one group (cell line, plate,
+...). Give a CSV with one row per well, e.g. the `wells_*.csv` lists built from the
+plate maps:
+
+```yaml
+replicate_metadata: /path/to/wells_cpg0036.csv   # columns plate, well, group, perturbation, control
+replicate_features: [Nuclei:AreaShape_Area, Cells:Intensity_MeanIntensity_Mito, Image:Count_Nuclei]
+# replicate_sets: [EOS100097, EOS100017]         # a random choice of 6 non-control sets if omitted
+```
+
+A group must hold every plate-level condition that is not a replicate. cpg0000 has
+two time points per perturbation type on separate plates, so use the annotated well
+lists, which add `perturbation_type` and `time_h` from `experiment-metadata.tsv`
+(batch `2020_11_04_CPJUMP1`; ORF plates appear again under the re-imaging batches):
+
+```yaml
+replicate_metadata: /path/to/wells_cpg0000_gene_subset_annotated.csv
+replicate_group_column: [group, perturbation_type, time_h]   # 4 replicate wells per set
+```
+
+cpg0029 (one plate per group), cpg0036 (replicate plates R1 to R4 of one plate map,
+one dose) and cpg0039 (dose in the perturbation name) need only `group`.
+
+Without `replicate_metadata`, `replicate_column` (and `replicate_group_column`) are
+read from `Image.csv`, e.g. when the CellProfiler run attached plate map metadata.
+
+- **Figure**, one per set: per feature, the pooled values of all other wells of the
+  group (filled grey) and each replicate well as its own histogram (one colour per
+  well), for the reference and test run on the same bins. `Image:` features have a
+  few values per well (one per site), drawn as ticks.
+- **Distances**, per feature and series, in units of the reference spread of the
+  group (1.4826 MAD, or SD for discrete features such as counts): W1 of each
+  replicate well to the rest, and W1 between each pair of replicate wells.
+  `separation` = median to rest / median between replicates; above 1 the
+  replicates resemble each other more than the rest, i.e. the perturbation is
+  visible in that feature. Compare reference and test separation.
 
 ## Scaling to large experiments
 

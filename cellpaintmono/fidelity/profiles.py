@@ -52,14 +52,17 @@ def standardise(
     -------
     tuple of pandas.DataFrame
         Standardised reference and test profiles, test rows in reference order.
-        Features constant across reference wells are dropped.
+        Features constant across reference wells are dropped; missing values
+        are set to 0 (the reference mean).
     """
     test = test.loc[reference.index, reference.columns]
     mean, sd = reference.mean(), reference.std()
     keep = sd > 0
+    # A feature undefined in a well (e.g. a well with very few cells) is set to the
+    # across-well mean (0), otherwise one missing value makes every correlation NaN.
     return (
-        ((reference - mean) / sd).loc[:, keep],
-        ((test - mean) / sd).loc[:, keep],
+        ((reference - mean) / sd).loc[:, keep].fillna(0),
+        ((test - mean) / sd).loc[:, keep].fillna(0),
     )
 
 

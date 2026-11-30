@@ -1,0 +1,3 @@
+series,export_dir,illum_dir
+original,/home/diya.srivastava/Desktop/repos/cellpaintmono-hub/test_experiment/cellprofiler_feature_comparison/original_subset,/group/jug/Diya/JUMP-MicroSplit/cellprofiler_results/cellprofiler_inputs/orf_predictions_rand1/illumination_files_original
+microsplit_orf_rand5,/home/diya.srivastava/Desktop/repos/cellpaintmono-hub/test_experiment/cellprofiler_feature_comparison/predicted_subset,/group/jug/Diya/JUMP-MicroSplit/cellprofiler_results/cellprofiler_inputs/orf_predictions_rand5/illumination_files_predicted

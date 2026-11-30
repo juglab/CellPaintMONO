@@ -1,0 +1,276 @@
+"""Feature fidelity inputs of one prediction run against the original run.
+
+Dataset comparison: the MicroSplit predictions of one run (mmse, sample_0, ...) against
+the original images (run `original`, shared by every prediction run; see plan.py).
+
+A fidelity group is a set of plate folders run with the same analysis pipeline that
+are compared together (CP-RUN-1):
+
+    cpg0000  design x cell line   gene_subset_A549, gene_subset_U2OS, random_wells_...
+    cpg0029  one plate each       chromalive, mitobrilliant, phalloidin_400ls, ...
+    cpg0036  cell line            HepG2 (4 sites), U2OS
+    cpg0039  batch                AgNP (2021_10_08_AgNPViability), DILI (2022_06_07_DILI)
+
+    python fidelity_inputs.py plan <run>                  # configs + groups.tsv (login node)
+    python fidelity_inputs.py merge <run> <group index>   # merge one group (Slurm array task)
+
+`plan` pairs the plate folders of <runs_root>/original/<experiment>/plan/units.tsv and
+<runs_root>/<run>/<experiment>/plan/units.tsv (experiments without both plans are left
+out). A group is planned only when every one of its plate folders is merged (merged/DONE)
+in both runs, so the original side of a group is the same for every prediction run. It
+writes <runs_root>/<run>/fidelity/groups.tsv and one config per group to
+<runs_root>/<run>/fidelity/configs/<experiment>/<group>.yaml, with outputs in
+/project/cell_paint_mono/fidelity/dataset/<run>/<experiment>/<group>/.
+
+`merge` combines the per-plate merged exports of a group into
+<runs_root>/<run>/<experiment>/fidelity_inputs/<group>/ for the predictions and
+<runs_root>/original/<experiment>/fidelity_inputs/<group>/ for the originals. The original
+inputs are merged once and reused by every prediction run (a file lock keeps concurrent
+merges of two runs from writing them at the same time; the DONE file lists the plate
+folders and a reuse with other folders is refused). The merge adds what the fidelity
+code needs:
+
+- Cells.Parent_Nuclei for cpg0036, whose Cells table has no nucleus column. FilterObjects
+  makes Nuclei and Cells together (CellsIncludingEdges as additional object), so cell k
+  belongs to nucleus k; Cytoplasm agrees (Parent_Cells == Parent_Nuclei). Checked: same
+  object numbers in both tables. (Parent_CellsIncludingEdges is not used: CellProfiler
+  writes 0 there for the odd cell.)
+- Metadata_Plate for cpg0036 set to the plate folder name (e.g. FMP_HepG2_B1001_R1):
+  the four sites all name their plates B1001_R1..R4, so FOVs of different sites would
+  share keys.
+- Metadata_control (True for wells with a Metadata_control_type, e.g. negcon), so
+  control wells are not drawn as replicate sets.
+
+Only the compartments compared by the fidelity analysis are written.
+"""
+
+import argparse
+import csv
+import fcntl
+import os
+import sys
+from pathlib import Path
+
+RUNS = Path("/project/cell_paint_mono/cellprofiler_runs")
+FIDELITY_OUT = Path("/project/cell_paint_mono/fidelity/dataset")
+ORIGINAL_RUN = "original"
+COMPARTMENTS = ["Nuclei", "Cells", "Cytoplasm"]
+SERIES = ("original", "microsplit")
+
+
+def feature_groups(channels):
+    """Same groups for every experiment so the summaries can be compared."""
+    return [
+        {"name": "Shape, size, neighbours", "families": ["Shape", "Neighbours"]},
+        {"name": "Intensity and radial distribution",
+         "families": ["Intensity", "Radial distrib."], "channels": list(channels)},
+        {"name": "Texture", "families": ["Texture"], "channels": list(channels)},
+        {"name": "Granularity beyond scale 1", "families": ["Granularity"], "min_scale": 2},
+        {"name": "Colocalisation", "families": ["Colocalisation"]},
+    ]
+
+
+def cells_features(channels, extra=()):
+    return (["Nuclei:AreaShape_Area"]
+            + ["Cells:Intensity_MeanIntensity_" + c for c in channels] + list(extra))
+
+
+# Channels: the ones MicroSplit predicted. The others (brightfield, phase, 647) are
+# the same raw images in both series, so their features are excluded.
+EXPERIMENTS = {
+    "cpg0000": dict(
+        group=lambda parts, pipe: parts[0] + "_" + parts[1],
+        channels=["DNA", "ER", "RNA", "AGP", "Mito"],
+        exclude=["RescaleIntensity", "Brightfield", "HighZBF", "LowZBF"],
+        well_pairs="same_plate",
+        replicate=dict(replicate_column="Metadata_broad_sample",
+                       replicate_group_column=["Metadata_Plate"])),
+    "cpg0029": dict(
+        group=lambda parts, pipe: parts[0],
+        channels=["DNA", "CL488R", "CL488Y", "CL561YE"],
+        exclude=["RescaleIntensity", "Brightfield", "Phase", "_647"],
+        well_pairs="all",
+        replicate=dict(replicate_column="Metadata_compound", replicate_group_column=None)),
+    "cpg0036": dict(
+        group=lambda parts, pipe: parts[0],
+        channels=["DNA", "ER", "AGP", "Mito"],
+        exclude=["RescaleIntensity"],
+        well_pairs="same_plate",
+        replicate={}),  # no plate maps in Image.csv: replicate step is skipped
+    "cpg0039": dict(
+        # batch in the pipeline path: cellprofiler_pipelines/<variant>/cpg0039/<batch>_analysis.cppipe
+        group=lambda parts, pipe: next(name for batch, name in (("2021_10_08_AgNPViability", "AgNP"),
+                                                                ("2022_06_07_DILI", "DILI")) if batch in pipe),
+        channels=["CorrGFP", "CorrPI"],
+        exclude=["RescaleIntensity"],
+        well_pairs="same_plate",
+        extra=["Cells:Children_Vesicles_Count", "Nuclei:Children_Nucleoli_Count"],
+        replicate={}),
+}
+GROUP_FIELDS = ["index", "experiment", "group", "n_plates", "original", "microsplit",
+                "original_inputs", "microsplit_inputs", "config"]
+
+
+def read_tsv(path):
+    with open(path, newline="") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def groups_tsv(runs_root, run):
+    return runs_root / run / "fidelity" / "groups.tsv"
+
+
+def merged_units(runs_root, run, exp):
+    """{plate folder relative to the run: (merged dir, analysis pipeline)}, or None without a plan."""
+    path = runs_root / run / exp / "plan" / "units.tsv"
+    if not path.exists():
+        return None
+    units = {}
+    for unit in read_tsv(path):
+        out = Path(unit["out_dir"])
+        units[out.relative_to(runs_root / run / exp)] = (out / "merged", unit["analysis_pipe"])
+    return units
+
+
+def plan(runs_root, run):
+    import yaml
+
+    if run == ORIGINAL_RUN:
+        raise SystemExit("give a prediction run; the original run is the reference of every comparison")
+    rows = []
+    for exp, settings in EXPERIMENTS.items():
+        original, predicted = merged_units(runs_root, ORIGINAL_RUN, exp), merged_units(runs_root, run, exp)
+        if original is None or predicted is None:
+            print(f"{exp}: no plan for run {ORIGINAL_RUN if original is None else run}, left out")
+            continue
+        if set(original) != set(predicted):  # plan.py refuses this; a stale plan could still do it
+            raise SystemExit(f"{exp}: runs {ORIGINAL_RUN} and {run} have different plate folders")
+        groups = {}
+        for rel, (merged, pipe) in sorted(original.items()):
+            groups.setdefault(settings["group"](rel.parts, pipe), []).append(rel)
+        for name, plates in sorted(groups.items()):
+            pending = [f"{r} ({side})" for r in plates
+                       for side, units in ((ORIGINAL_RUN, original), (run, predicted))
+                       if not (units[r][0] / "DONE").exists()]
+            if pending:
+                print(f"{exp}/{name}: left out, not merged yet: " + ", ".join(pending))
+                continue
+            inputs = {ORIGINAL_RUN: runs_root / ORIGINAL_RUN / exp / "fidelity_inputs" / name,
+                      run: runs_root / run / exp / "fidelity_inputs" / name}
+            channels = settings["channels"]
+            config = dict(
+                reference_dir=str(inputs[ORIGINAL_RUN]),
+                test_dir=str(inputs[run]),
+                output_dir=str(FIDELITY_OUT / run / exp / name),
+                reference_label="original",
+                test_label=f"MicroSplit {run}",
+                compartments=COMPARTMENTS,
+                channels=list(channels),
+                exclude_images=settings["exclude"],
+                well_pairs=settings["well_pairs"],
+                feature_groups=feature_groups(channels),
+                example_features=cells_features(channels, settings.get("extra", [])),
+                worked_example_features=["Cells:Intensity_MeanIntensity_" + channels[0],
+                                         "Cells:Intensity_StdIntensity_" + channels[-1]],
+                replicate_features=(cells_features(channels, settings.get("extra", []))
+                                    + ["Image:Count_Nuclei"]),
+                replicate_control_column="Metadata_control",
+                **settings["replicate"],
+            )
+            path = runs_root / run / "fidelity" / "configs" / exp / f"{name}.yaml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "w") as handle:
+                handle.write(f"# Written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py plan {run}\n"
+                             f"# {exp} group {name}: {len(plates)} plate folders, original vs {run}.\n")
+                yaml.safe_dump(config, handle, sort_keys=False)
+            rows.append(dict(index=len(rows) + 1, experiment=exp, group=name, n_plates=len(plates),
+                             original=",".join(str(original[r][0]) for r in plates),
+                             microsplit=",".join(str(predicted[r][0]) for r in plates),
+                             original_inputs=str(inputs[ORIGINAL_RUN]), microsplit_inputs=str(inputs[run]),
+                             config=str(path)))
+    out = groups_tsv(runs_root, run)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=GROUP_FIELDS, delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    for r in rows:
+        print(f"{r['index']:>2} {r['experiment']} {r['group']}: {r['n_plates']} plate folders -> {r['config']}")
+    print(f"{len(rows)} groups -> {out}")
+
+
+def add_columns(export, exp):
+    if exp == "cpg0036":
+        cells, nuclei = export.objects["Cells"], export.objects["Nuclei"]
+        same = (cells[["ImageNumber", "ObjectNumber"]].reset_index(drop=True)
+                .equals(nuclei[["ImageNumber", "ObjectNumber"]].reset_index(drop=True)))
+        if not same:
+            raise SystemExit("cpg0036 Cells and Nuclei do not have the same object numbers")
+        export.objects["Cells"] = cells.assign(Parent_Nuclei=cells["ObjectNumber"])
+    if "Metadata_control_type" in export.image:
+        kind = export.image["Metadata_control_type"]
+        export.image["Metadata_control"] = kind.notna() & (kind.astype(str).str.strip() != "")
+    return export
+
+
+def merge(runs_root, run, index):
+    from cellpaintmono.workflow.exports import merge_exports, read_export, validate_joins, write_export
+    from cellpaintmono.workflow.merge_exports import drop_experiment_wide_values
+
+    row = read_tsv(groups_tsv(runs_root, run))[index - 1]
+    exp, name = row["experiment"], row["group"]
+    for series in SERIES:
+        out = Path(row[series + "_inputs"])
+        folders = row[series].split(",")
+        label = f"{exp}/{name}/{series} ({out.parents[2].name})"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        # The original inputs are shared: two runs' merge tasks may reach them together.
+        with open(out.parent / f".{out.name}.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            done = out / "DONE"
+            if done.exists():
+                if done.read_text().splitlines()[1:] != folders:
+                    raise SystemExit(f"{label}: merged from other plate folders than this group's; "
+                                     f"see {done}")
+                print(f"{label}: already done")
+                continue
+            print(f"{label}: merging {len(folders)} plate folders", flush=True)
+            exports = []
+            for folder in folders:
+                export = read_export(folder)
+                if exp == "cpg0036":  # sites reuse plate names (B1001_R1..R4): use the folder name
+                    export.image["Metadata_Plate"] = Path(folder).parent.name  # <plate folder>/merged
+                export.objects = {k: v for k, v in export.objects.items() if k in COMPARTMENTS}
+                exports.append(export)
+            merged = merge_exports(exports)
+            del exports
+            merged.experiment, _ = drop_experiment_wide_values(merged.experiment)
+            merged = add_columns(merged, exp)
+            report = validate_joins(merged)
+            if report.errors:
+                raise SystemExit("Join validation failed:\n" + "\n".join(report.errors))
+            write_export(merged, out)
+            done.write_text(f"{len(merged.image)} images from {len(folders)} plate folders:\n"
+                            + "".join(f + "\n" for f in folders))
+            print(f"{label}: {len(merged.image)} images, "
+                  + ", ".join(f"{k} {len(v)}" for k, v in merged.objects.items()), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("step", choices=["plan", "merge"])
+    parser.add_argument("run", help="prediction run (mmse, sample_0, ...)")
+    parser.add_argument("index", nargs="?", type=int,
+                        default=int(os.environ.get("SLURM_ARRAY_TASK_ID", 0)))
+    parser.add_argument("--runs_root", type=Path, default=RUNS)
+    args = parser.parse_args()
+    if args.step == "plan":
+        plan(args.runs_root, args.run)
+    else:
+        if args.index < 1:
+            sys.exit("merge needs a group index (or SLURM_ARRAY_TASK_ID)")
+        merge(args.runs_root, args.run, args.index)
+
+
+if __name__ == "__main__":
+    main()

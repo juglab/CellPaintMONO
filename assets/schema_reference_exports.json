@@ -1,0 +1,31 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/juglab/CellPaintMONO/main/assets/schema_reference_exports.json",
+    "title": "Reference CellProfiler exports",
+    "description": "Existing exports (for example from the CellProfiler GUI) compared with the headless run of the same series.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "series": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "errorMessage": "series must match a series of the input samplesheet"
+            },
+            "export_dir": {
+                "type": "string",
+                "format": "directory-path",
+                "exists": true,
+                "errorMessage": "export_dir: existing folder with Image.csv and object CSVs"
+            },
+            "illum_dir": {
+                "type": "string",
+                "format": "directory-path",
+                "exists": true,
+                "errorMessage": "illum_dir: existing folder with <plate>_Illum<channel>.npy files"
+            }
+        },
+        "required": ["series", "export_dir"]
+    },
+    "uniqueEntries": ["series"]
+}

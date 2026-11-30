@@ -1,0 +1,76 @@
+# Written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py plan
+# cpg0000 group random_wells_A549: 20 plate folders.
+reference_dir: /project/cell_paint_mono/cellprofiler_runs/cpg0000/fidelity_inputs/random_wells_A549/original
+test_dir: /project/cell_paint_mono/cellprofiler_runs/cpg0000/fidelity_inputs/random_wells_A549/microsplit
+output_dir: /project/cell_paint_mono/fidelity/cpg0000/random_wells_A549
+reference_label: original
+test_label: MicroSplit
+compartments:
+- Nuclei
+- Cells
+- Cytoplasm
+channels:
+- DNA
+- ER
+- RNA
+- AGP
+- Mito
+exclude_images:
+- RescaleIntensity
+- Brightfield
+- HighZBF
+- LowZBF
+well_pairs: same_plate
+feature_groups:
+- name: Shape, size, neighbours
+  families:
+  - Shape
+  - Neighbours
+- name: Intensity and radial distribution
+  families:
+  - Intensity
+  - Radial distrib.
+  channels:
+  - DNA
+  - ER
+  - RNA
+  - AGP
+  - Mito
+- name: Texture
+  families:
+  - Texture
+  channels:
+  - DNA
+  - ER
+  - RNA
+  - AGP
+  - Mito
+- name: Granularity beyond scale 1
+  families:
+  - Granularity
+  min_scale: 2
+- name: Colocalisation
+  families:
+  - Colocalisation
+example_features:
+- Nuclei:AreaShape_Area
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_MeanIntensity_ER
+- Cells:Intensity_MeanIntensity_RNA
+- Cells:Intensity_MeanIntensity_AGP
+- Cells:Intensity_MeanIntensity_Mito
+worked_example_features:
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_StdIntensity_Mito
+replicate_features:
+- Nuclei:AreaShape_Area
+- Cells:Intensity_MeanIntensity_DNA
+- Cells:Intensity_MeanIntensity_ER
+- Cells:Intensity_MeanIntensity_RNA
+- Cells:Intensity_MeanIntensity_AGP
+- Cells:Intensity_MeanIntensity_Mito
+- Image:Count_Nuclei
+replicate_control_column: Metadata_control
+replicate_column: Metadata_broad_sample
+replicate_group_column:
+- Metadata_Plate

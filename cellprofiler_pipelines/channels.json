@@ -1,0 +1,311 @@
+{
+  "cpg0000/illum.cppipe": {
+    "source": "/project/cell_paint_mono/2024_Chandrasekaran_NatureMethods/pipelines/2020_11_04_CPJUMP1/illum_without_batchfile.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigRNA",
+      "OrigAGP",
+      "OrigMito"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [
+      "OrigBrightfield",
+      "OrigHighZBF",
+      "OrigLowZBF"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigRNAFloat32",
+      "OrigAGPFloat32",
+      "OrigMitoFloat32"
+    ]
+  },
+  "cpg0000/analysis.cppipe": {
+    "source": "/project/cell_paint_mono/2024_Chandrasekaran_NatureMethods/pipelines/2020_11_04_CPJUMP1/CPJUMP1_analysis_without_batchfile_406.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigAGP",
+      "OrigMito",
+      "OrigRNA"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [
+      "OrigBrightfield",
+      "OrigHighZBF",
+      "OrigLowZBF"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigAGPFloat32",
+      "OrigMitoFloat32",
+      "OrigRNAFloat32"
+    ]
+  },
+  "cpg0029/2023_05_15_Batch1_illum.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_15_Batch1/illum.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigAGP",
+      "OrigER",
+      "OrigMito",
+      "OrigRNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "OrigActin"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigAGPFloat32",
+      "OrigERFloat32",
+      "OrigMitoFloat32",
+      "OrigRNAFloat32"
+    ]
+  },
+  "cpg0029/2023_05_15_Batch1_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_15_Batch1/analysis.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigAGP",
+      "OrigRNA",
+      "OrigMito"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "OrigActin"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigAGPFloat32",
+      "OrigRNAFloat32",
+      "OrigMitoFloat32"
+    ]
+  },
+  "cpg0029/2023_05_17_Batch2_illum.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_17_Batch2/illum.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigGP",
+      "OrigActin",
+      "OrigER",
+      "OrigMito",
+      "OrigRNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigGPFloat32",
+      "OrigActinFloat32",
+      "OrigERFloat32",
+      "OrigMitoFloat32",
+      "OrigRNAFloat32"
+    ]
+  },
+  "cpg0029/2023_05_17_Batch2_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_17_Batch2/analysis.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigGP",
+      "OrigActin",
+      "OrigRNA",
+      "OrigMito"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigGPFloat32",
+      "OrigActinFloat32",
+      "OrigRNAFloat32",
+      "OrigMitoFloat32"
+    ]
+  },
+  "cpg0029/2023_05_17_Batch3_illum.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_17_Batch3/illum.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigAGP",
+      "OrigER",
+      "OrigMito",
+      "OrigRNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "OrigActin"
+    ],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigAGPFloat32",
+      "OrigERFloat32",
+      "OrigMitoFloat32",
+      "OrigRNAFloat32"
+    ]
+  },
+  "cpg0029/2023_05_17_Batch3_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_05_17_Batch3/analysis.cppipe",
+    "predicted_channels": [
+      "OrigAGP",
+      "OrigDNA",
+      "OrigER",
+      "OrigMito",
+      "OrigRNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "OrigActin"
+    ],
+    "float32_load_names": [
+      "OrigAGPFloat32",
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigMitoFloat32",
+      "OrigRNAFloat32"
+    ]
+  },
+  "cpg0029/2023_08_02_Batch5_illum.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_08_02_Batch5/illum.cppipe",
+    "predicted_channels": [
+      "OrigCL488R",
+      "OrigCL488Y",
+      "OrigCL561YE",
+      "OrigDNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "Orig647"
+    ],
+    "float32_load_names": [
+      "OrigCL488RFloat32",
+      "OrigCL488YFloat32",
+      "OrigCL561YEFloat32",
+      "OrigDNAFloat32"
+    ]
+  },
+  "cpg0029/2023_08_02_Batch5_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0029-chroma-pilot/workspace/pipelines/2023_08_02_Batch5/analysis.cppipe",
+    "predicted_channels": [
+      "OrigCL488R",
+      "OrigCL488Y",
+      "OrigCL561YE",
+      "OrigDNA"
+    ],
+    "raw_channels": [
+      "OrigBrightfield"
+    ],
+    "dropped_channels": [
+      "OrigPhase",
+      "Orig647"
+    ],
+    "float32_load_names": [
+      "OrigCL488RFloat32",
+      "OrigCL488YFloat32",
+      "OrigCL561YEFloat32",
+      "OrigDNAFloat32"
+    ]
+  },
+  "cpg0036/illum.cppipe": {
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0036/cpg0036_illum.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigAGP",
+      "OrigMito"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigAGPFloat32",
+      "OrigMitoFloat32"
+    ]
+  },
+  "cpg0036/analysis.cppipe": {
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0036/cpg0036_analysis.cppipe",
+    "predicted_channels": [
+      "OrigDNA",
+      "OrigER",
+      "OrigAGP",
+      "OrigMito"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [],
+    "float32_load_names": [
+      "OrigDNAFloat32",
+      "OrigERFloat32",
+      "OrigAGPFloat32",
+      "OrigMitoFloat32"
+    ]
+  },
+  "cpg0039/illum.cppipe": {
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0039/cpg0039_illum.cppipe",
+    "predicted_channels": [
+      "AOGFP",
+      "AOPI"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [],
+    "float32_load_names": [
+      "AOGFPFloat32",
+      "AOPIFloat32"
+    ]
+  },
+  "cpg0039/2022_06_07_DILI_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0039-garcia-fossa-livecellpainting/unicamp/workspace/pipelines/2022_06_07_DILI/analysis.cppipe",
+    "predicted_channels": [
+      "AOGFP",
+      "AOPI"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [],
+    "float32_load_names": [
+      "AOGFPFloat32",
+      "AOPIFloat32"
+    ]
+  },
+  "cpg0039/2021_10_08_AgNPViability_analysis.cppipe": {
+    "source": "/project/cell_paint_mono/cpg0039-garcia-fossa-livecellpainting/unicamp/workspace/pipelines/2021_10_08_AgNPViability/analysis.cppipe",
+    "predicted_channels": [
+      "GFP",
+      "PropidiumIodide"
+    ],
+    "raw_channels": [],
+    "dropped_channels": [],
+    "float32_load_names": [
+      "GFPFloat32",
+      "PropidiumIodideFloat32"
+    ]
+  }
+}

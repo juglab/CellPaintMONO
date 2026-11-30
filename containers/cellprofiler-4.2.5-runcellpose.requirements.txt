@@ -1,0 +1,11 @@
+# RunCellpose dependencies for CellProfiler 4.2.5 (cpg0039). Versions of late 2022, the
+# period of the authors' RunCellpose plugin (CellProfiler-plugins @ ec1a85e pins cellpose 2.1.0).
+cellpose==2.1.0
+torch==1.13.1+cpu
+opencv-python-headless==4.6.0.66
+numba==0.56.4
+llvmlite==0.39.1
+fastremap==1.13.3
+imagecodecs==2022.9.26
+natsort==8.2.0
+tqdm==4.64.1
