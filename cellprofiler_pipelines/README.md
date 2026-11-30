@@ -6,7 +6,7 @@
 | `biological_channels/<experiment>/` | Every pipeline the runs use, restricted to the channels MicroSplit unmixes (cpg0029 also keeps its real brightfield). For the **original images** and for **predictions saved as uint16**. |
 | `float32/<experiment>/` | The same pipelines plus an ImageMath rescaling step. For **predictions saved as float32**. |
 | `channels.json` | Per pipeline: source file, predicted channels (rescaled in `float32/`), raw channels, dropped channels. |
-| `1_illumination_correction.cppipe`, `2_main_analysis.cppipe` | Older generic pipelines, not used by the runs. |
+| `1_illumination_correction.cppipe`, `2_main_analysis.cppipe` | Default pipelines of the Nextflow workflow (`nextflow.config`); not used by the Slurm runs in `scripts/hpc/cellprofiler_runs/`. |
 
 `biological_channels/` and `float32/` are generated: do not edit them by hand. Change the
 source pipeline or `make_variants.py`, then run
