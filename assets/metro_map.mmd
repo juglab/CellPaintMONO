@@ -1,0 +1,73 @@
+%%metro title: CellPaintMONO
+%%metro file: tiff_in | TIFF | Cell Painting images
+%%metro file: gui_in | CSV | Reference exports
+%%metro files: fid_out | CSV | Tables & figures
+%%metro file: cmp_out | JSON | Comparison
+%%metro off_track: gui_in
+%%metro line: original | Original images (reference) | #24B064
+%%metro line: microsplit | MicroSplit predictions (test) | #3B82C4
+%%metro line: gui | Reference export check (optional) | #E8A33D | dashed
+%%metro legend: bl
+%%metro grid: acquisition | 0,0
+%%metro grid: prediction | 1,1
+%%metro grid: cellprofiler | 2,0
+%%metro grid: fidelity | 3,0
+%%metro grid: comparison | 3,1
+
+graph LR
+    subgraph acquisition [Image acquisition]
+        %%metro number: 1
+        tiff_in[ ]
+    end
+
+    subgraph prediction [MicroSplit prediction]
+        %%metro number: 2
+        combine[Combine channels]
+        predict[MicroSplit unmixing]
+        combine -->|microsplit| predict
+    end
+
+    subgraph cellprofiler [CellProfiler feature extraction]
+        %%metro number: 3
+        sheet_in[Samplesheet]
+        illum[Illumination correction]
+        analysis[Segmentation & measurement]
+        merge[Merge exports]
+        sheet_in -->|original,microsplit,gui| illum
+        illum -->|original,microsplit,gui| analysis
+        analysis -->|original,microsplit,gui| merge
+    end
+
+    subgraph fidelity [Feature fidelity]
+        %%metro number: 4
+        segmentation[Segmentation]
+        agreement[Per-cell agreement]
+        distances[Distribution distances]
+        profiles[Well profiles]
+        spread[Spread]
+        replicates[Replicates]
+        summary[Summary]
+        fid_out[ ]
+        segmentation -->|original,microsplit| agreement
+        agreement -->|original,microsplit| distances
+        distances -->|original,microsplit| profiles
+        profiles -->|original,microsplit| spread
+        spread -->|original,microsplit| replicates
+        replicates -->|original,microsplit| summary
+        summary -->|original,microsplit| fid_out
+    end
+
+    subgraph comparison [Reference comparison]
+        %%metro number: 5
+        gui_in[ ]
+        compare[Compare exports]
+        cmp_out[ ]
+        gui_in -->|gui| compare
+        compare -->|gui| cmp_out
+    end
+
+    tiff_in -->|original,gui| sheet_in
+    tiff_in -->|microsplit| combine
+    predict -->|microsplit| sheet_in
+    merge -->|original,microsplit| segmentation
+    merge -->|gui| compare
