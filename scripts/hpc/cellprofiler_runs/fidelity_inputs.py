@@ -24,6 +24,13 @@ writes <runs_root>/<run>/fidelity/groups.tsv and one config per group to
 /project/cell_paint_mono/fidelity/dataset for the real runs root and to
 <runs_root>/../fidelity/dataset for any other (a test root never writes to the real one).
 
+The well-to-well yardstick (original cells of two different wells) depends only on the
+original run, so it is computed once per group and shared by every prediction run:
+<fidelity_root>/yardstick/<experiment>/<group>/, from MAX_WELL_PAIRS randomly chosen
+well pairs (the same number for every group, so every yardstick is about equally
+precise; all pairs if a group has fewer), in YARDSTICK_PARTS parts that run as a Slurm
+array (submit_fidelity.sh). A test run (plan.py --test) uses TEST_YARDSTICK_PARTS parts.
+
 `merge` combines the per-plate merged exports of a group into
 <runs_root>/<run>/<experiment>/fidelity_inputs/<group>/ for the predictions and
 <runs_root>/original/<experiment>/fidelity_inputs/<group>/ for the originals. The original
@@ -56,6 +63,10 @@ from pathlib import Path
 RUNS = Path("/project/cell_paint_mono/cellprofiler_runs")
 FIDELITY_OUT = Path("/project/cell_paint_mono/fidelity/dataset")
 ORIGINAL_RUN = "original"
+YARDSTICK = "yardstick"  # <fidelity_root>/yardstick/<experiment>/<group>/
+MAX_WELL_PAIRS = 1000  # well pairs of each group's yardstick (decided 2026-12-01)
+YARDSTICK_PARTS = 20  # at most 50 pairs per part: about 2 h for a full cpg0029 group
+TEST_YARDSTICK_PARTS = 2  # a test group has 4 wells, 6 pairs
 COMPARTMENTS = ["Nuclei", "Cells", "Cytoplasm"]
 SERIES = ("original", "microsplit")
 
@@ -127,7 +138,7 @@ EXPERIMENTS = {
         replicate={}),
 }
 GROUP_FIELDS = ["index", "experiment", "group", "n_plates", "original", "microsplit",
-                "original_inputs", "microsplit_inputs", "config"]
+                "original_inputs", "microsplit_inputs", "config", "yardstick", "yardstick_parts"]
 
 
 def read_tsv(path):
@@ -158,11 +169,21 @@ def default_fidelity_root(runs_root):
     return runs_root.resolve().parent / "fidelity" / "dataset"
 
 
+def is_test(runs_root, exp):
+    """Whether the original run of an experiment was planned with plan.py --test."""
+    import json
+
+    with open(runs_root / ORIGINAL_RUN / exp / "plan" / "run.json") as handle:
+        return json.load(handle).get("test") is not None
+
+
 def plan(runs_root, run, fidelity_root):
     import yaml
 
     if run == ORIGINAL_RUN:
         raise SystemExit("give a prediction run; the original run is the reference of every comparison")
+    if run == YARDSTICK:
+        raise SystemExit(f"run name {YARDSTICK!r} is taken by the shared yardstick folder")
     rows = []
     for exp, settings in EXPERIMENTS.items():
         original, predicted = merged_units(runs_root, ORIGINAL_RUN, exp), merged_units(runs_root, run, exp)
@@ -189,6 +210,8 @@ def plan(runs_root, run, fidelity_root):
                 if len(pipes) != 1:
                     raise SystemExit(f"{exp}/{name}: plate folders with different pipelines {sorted(pipes)}")
                 channels = channels(pipes.pop())
+            yardstick = fidelity_root / YARDSTICK / exp / name
+            parts = TEST_YARDSTICK_PARTS if is_test(runs_root, exp) else YARDSTICK_PARTS
             config = dict(
                 reference_dir=str(inputs[ORIGINAL_RUN]),
                 test_dir=str(inputs[run]),
@@ -199,6 +222,9 @@ def plan(runs_root, run, fidelity_root):
                 channels=list(channels),
                 exclude_images=settings["exclude"],
                 well_pairs=settings["well_pairs"],
+                max_well_pairs=MAX_WELL_PAIRS,
+                yardstick_dir=str(yardstick),
+                yardstick_parts=parts,
                 feature_groups=feature_groups(channels),
                 example_features=cells_features(channels, settings.get("extra", [])),
                 worked_example_features=["Cells:Intensity_MeanIntensity_" + channels[0],
@@ -218,7 +244,7 @@ def plan(runs_root, run, fidelity_root):
                              original=",".join(str(original[r][0]) for r in plates),
                              microsplit=",".join(str(predicted[r][0]) for r in plates),
                              original_inputs=str(inputs[ORIGINAL_RUN]), microsplit_inputs=str(inputs[run]),
-                             config=str(path)))
+                             config=str(path), yardstick=str(yardstick), yardstick_parts=parts))
     out = groups_tsv(runs_root, run)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="") as handle:

@@ -7,6 +7,7 @@ call these functions and write the tables and figures.
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,13 +17,13 @@ import numpy.typing as npt
 import pandas as pd
 
 from . import distances as dist
+from . import yardstick as ystick
 from .agreement import family_table, spearman_per_feature
 from .config import FidelityConfig
 from .features import (
     RobustScaler,
     annotate_features,
     detect_channels,
-    filter_for_distances,
     is_feature,
     select_features,
 )
@@ -65,6 +66,12 @@ from .spread import spread_ratios
 
 logger = logging.getLogger(__name__)
 UNIVARIATE_DISTORTION_FAMILIES = ("Intensity", "Granularity", "Radial distrib.")
+# Seeds of the random streams of the per-image steps (the yardstick has its own,
+# see yardstick.py): each step's draws are independent of the others'.
+TABLE_INDEX = "_tables.json"  # which tables were written with their index
+STREAM_IMAGES = 10
+STREAM_MULTIVARIATE_IMAGES = 11
+STREAM_WORKED_EXAMPLE = 12
 
 
 @dataclass
@@ -81,13 +88,15 @@ class FidelityData:
         Test run, restricted to shared images.
     image_ids : list of str
         Shared images in reference order.
+    reference_images : list of str
+        Every image of the reference run (the yardstick uses all of them).
     channels : list of str
         Channel names.
     features : dict of str to list of str
         Per compartment: all features (per-object agreement).
     distance_features : dict of str to list of str
         Per compartment: features with non-zero reference MAD and few missing
-        values (distances and profiles).
+        values (distances and profiles), chosen from the reference alone.
     scalers : dict of str to RobustScaler
         Per compartment: robust scaling fitted on the reference.
     object_pairs : dict of str to pandas.DataFrame
@@ -100,6 +109,7 @@ class FidelityData:
     reference: CellProfilerRun
     test: CellProfilerRun
     image_ids: list[str]
+    reference_images: list[str]
     channels: list[str]
     features: dict[str, list[str]]
     distance_features: dict[str, list[str]]
@@ -166,6 +176,7 @@ def prepare(config: FidelityConfig) -> FidelityData:
     }
     reference = load_run(config.reference_dir, **load)
     test = load_run(config.test_dir, **load)
+    reference_images = list(reference.image[IMAGE_ID])
     image_ids = common_images(reference, test)
     reference = restrict_to_images(reference, image_ids)
     test = restrict_to_images(test, image_ids)
@@ -174,14 +185,23 @@ def prepare(config: FidelityConfig) -> FidelityData:
     channels = config.channels or detect_channels(
         reference.objects[primary], config.exclude_images
     )
-    features, distance_features, scalers = {}, {}, {}
-    for comp in config.compartments:
-        ref, tst = reference.objects[comp], test.objects[comp]
-        features[comp] = select_features(ref, tst, config.exclude_images)
-        distance_features[comp] = filter_for_distances(
-            ref, features[comp], config.max_missing
+    features = {
+        comp: select_features(
+            reference.objects[comp], test.objects[comp], config.exclude_images
         )
-        scalers[comp] = RobustScaler.fit(ref, distance_features[comp], config.clip)
+        for comp in config.compartments
+    }
+    # Distance features and scaling come from the reference alone, so that the
+    # shared yardstick is the same for every test run.
+    distance_features, scalers = ystick.reference_features(reference, config)
+    for comp, feats in distance_features.items():
+        tst = test.objects[comp]
+        missing = [f for f in feats if f not in tst or tst[f].dtype.kind not in "fi"]
+        if missing:
+            raise ValueError(
+                f"{comp}: {len(missing)} reference features missing from the test "
+                f"run, e.g. {missing[:5]}"
+            )
 
     object_pairs = {
         comp: match_objects(
@@ -216,6 +236,7 @@ def prepare(config: FidelityConfig) -> FidelityData:
         reference=reference,
         test=test,
         image_ids=image_ids,
+        reference_images=reference_images,
         channels=channels,
         features=features,
         distance_features=distance_features,
@@ -331,14 +352,46 @@ def run_agreement(data: FidelityData) -> dict[str, pd.DataFrame]:
     }
 
 
-def _well_table(data: FidelityData) -> pd.DataFrame:
-    plate_key = data.config.well_keys[0]
-    wells = data.reference.image.drop_duplicates(WELL_ID)
-    return pd.DataFrame({"well_id": wells[WELL_ID], "plate": wells[plate_key]})
+def yardstick_for(data: FidelityData) -> ystick.Yardstick:
+    """The saved yardstick of the reference run (missing parts are computed).
+
+    Parameters
+    ----------
+    data : FidelityData
+        Prepared data.
+
+    Returns
+    -------
+    yardstick.Yardstick
+        The yardstick.
+
+    Raises
+    ------
+    ValueError
+        If the test run lacks reference images: the yardstick uses every
+        reference image, so the scaling would differ.
+    """
+    if data.image_ids != data.reference_images:
+        missing = sorted(set(data.reference_images) - set(data.image_ids))
+        raise ValueError(
+            f"{len(missing)} reference images are missing from the test run "
+            f"(e.g. {missing[:3]}); the shared yardstick needs every one"
+        )
+    ref = ystick.ReferenceData(
+        run=data.reference,
+        image_ids=data.reference_images,
+        distance_features=data.distance_features,
+        scalers=data.scalers,
+    )
+    return ystick.load(data.config, ref)
 
 
 def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
     """Calibrated per-feature and multivariate distances.
+
+    The well-to-well yardstick is read from the saved yardstick of the
+    reference run (`yardstick.py`). The detailed numbers behind the tables are
+    saved to `<output_dir>/raw/` (`save_raw`).
 
     Parameters
     ----------
@@ -355,25 +408,29 @@ def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
         `multivariate_summary`, `worked_example` and `worked_example_null`.
     """
     cfg = data.config
-    rng = np.random.default_rng(cfg.seed)
-    pairs = dist.well_pairs(_well_table(data), cfg.well_pairs, cfg.max_well_pairs, rng)
+    yard = yardstick_for(data)
+    pairs = yard.pairs
+    rng = np.random.default_rng([cfg.seed, STREAM_IMAGES])
+    rng_mv = np.random.default_rng([cfg.seed, STREAM_MULTIVARIATE_IMAGES])
+    rng_example = np.random.default_rng([cfg.seed, STREAM_WORKED_EXAMPLE])
 
     per_feature, mv_images, mv_pairs, examples, example_null = [], [], [], [], []
+    raw: dict[str, npt.NDArray] = {}
     for comp in cfg.compartments:
         z_ref, z_test = data.z(comp, "ref"), data.z(comp, "test")
         ref_obj, test_obj = data.reference.objects[comp], data.test.objects[comp]
         ref_images = ref_obj[IMAGE_ID].to_numpy()
         test_images = test_obj[IMAGE_ID].to_numpy()
-        ref_wells = ref_obj[WELL_ID].to_numpy()
 
-        distance, noise = dist.per_image_distances(
+        distance, noise, noise_sd = dist.per_image_distances(
             z_ref, z_test, ref_images, test_images, data.image_ids, rng, cfg.n_shuffles
         )
-        well_distance, well_noise = dist.well_yardstick(
-            z_ref, ref_wells, pairs, rng, cfg.n_shuffles
-        )
         table = dist.distortion_table(
-            distance, noise, well_distance, well_noise, data.distance_features[comp]
+            distance,
+            noise,
+            yard.distance[comp],
+            yard.noise[comp],
+            data.distance_features[comp],
         )
         per_feature.append(data.annotations(comp, distance=True).merge(table))
 
@@ -382,41 +439,48 @@ def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
             if ex_comp != comp or feature not in data.distance_features[comp]:
                 continue
             ex, null = _worked_example(
-                data, comp, feature, z_ref, z_test, table, pairs, rng
+                data, comp, feature, z_ref, z_test, table, pairs, rng_example
             )
             examples.append(ex)
             example_null.append(null)
 
-        pca = dist.fit_pca(z_ref, cfg.n_components, cfg.seed)
+        pca = yard.pca[comp]
         e_ref = pca.transform(np.nan_to_num(z_ref))
         e_test = pca.transform(np.nan_to_num(z_test))
-        images = dist.multivariate_per_image(
+        images, images_null = dist.multivariate_per_image(
             e_ref,
             e_test,
             ref_images,
             test_images,
             data.image_ids,
-            rng,
+            rng_mv,
             cfg.n_shuffles_multivariate,
             cfg.max_cells_multivariate,
+            return_null=True,
         )
         images.insert(0, "compartment", comp)
         images["explained_variance"] = pca.explained_variance_ratio_.sum()
         mv_images.append(images)
-        yard = dist.multivariate_yardstick(
-            e_ref,
-            ref_wells,
-            pairs,
-            rng,
-            cfg.n_shuffles_multivariate,
-            cfg.max_cells_multivariate,
-        )
-        yard.insert(0, "compartment", comp)
-        mv_pairs.append(yard)
+        mv_pairs.append(yard.multivariate[comp].assign(compartment=comp))
+        raw |= {
+            f"{comp}/features": np.array(data.distance_features[comp]),
+            f"{comp}/distance": distance,
+            f"{comp}/noise": noise,
+            f"{comp}/noise_sd": noise_sd,
+            f"{comp}/mv_image_ids": images["image_id"].to_numpy().astype(str),
+            f"{comp}/mv_null": images_null,
+        }
+
+    raw["image_ids"] = np.array(data.image_ids)
+    raw["yardstick_dir"] = np.array(str(yard.folder.resolve()))
+    save_raw(raw, cfg.raw_dir / "distances.npz")
 
     per_feature_df = pd.concat(per_feature, ignore_index=True)
     mv_images_df = pd.concat(mv_images, ignore_index=True)
     mv_pairs_df = pd.concat(mv_pairs, ignore_index=True)
+    mv_pairs_df = mv_pairs_df[
+        ["compartment", *[c for c in mv_pairs_df if c != "compartment"]]
+    ]
     return {
         "distortion_per_feature": per_feature_df,
         "distortion_noise_family": family_table(
@@ -435,6 +499,31 @@ def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
         if example_null
         else pd.DataFrame(columns=["compartment", "feature", "kind", "value"]),
     }
+
+
+def save_raw(arrays: dict[str, npt.NDArray], path: Path) -> None:
+    """Save the detailed numbers of a step (compressed `.npz`).
+
+    `distances.npz` holds, per compartment (`<compartment>/<name>`): the
+    distance features (`features`), the reference vs test distance of every
+    image and feature (`distance`), the mean and standard deviation of its
+    shuffle distances (`noise`, `noise_sd`), and every multivariate shuffle
+    distance (`mv_null`, one row per image of `mv_image_ids`); plus the image
+    order (`image_ids`) and the folder of the yardstick used
+    (`yardstick_dir`, whose `part_*.npz` hold the same numbers per well pair).
+
+    Parameters
+    ----------
+    arrays : dict of str to numpy.ndarray
+        Arrays by name.
+    path : pathlib.Path
+        Output file, written atomically.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    with open(tmp, "wb") as handle:
+        np.savez_compressed(handle, **arrays)
+    tmp.replace(path)
 
 
 def _worked_example(
@@ -822,9 +911,46 @@ def write_tables(tables: dict[str, pd.DataFrame], folder: str | Path) -> None:
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    manifest_path = folder / TABLE_INDEX
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     for name, table in tables.items():
         keep_index = not isinstance(table.index, pd.RangeIndex)
         table.to_csv(folder / f"{name}.csv", index=keep_index)
+        manifest[name] = keep_index
+    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+
+
+def read_tables(folder: str | Path) -> dict[str, pd.DataFrame]:
+    """Read the tables written by `write_tables`, with their index restored.
+
+    Parameters
+    ----------
+    folder : str or pathlib.Path
+        Table folder.
+
+    Returns
+    -------
+    dict of str to pandas.DataFrame
+        Tables by name.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the folder has no table index (written by older versions).
+    """
+    folder = Path(folder)
+    manifest_path = folder / TABLE_INDEX
+    if not manifest_path.exists():
+        raise FileNotFoundError(
+            f"No {TABLE_INDEX} in {folder}: tables from an older version; run the "
+            "analysis steps again"
+        )
+    manifest = json.loads(manifest_path.read_text())
+    return {
+        name: pd.read_csv(folder / f"{name}.csv", index_col=0 if indexed else None)
+        for name, indexed in manifest.items()
+        if (folder / f"{name}.csv").exists()
+    }
 
 
 def worked_example_values(
