@@ -20,7 +20,9 @@ out). A group is planned only when every one of its plate folders is merged (mer
 in both runs, so the original side of a group is the same for every prediction run. It
 writes <runs_root>/<run>/fidelity/groups.tsv and one config per group to
 <runs_root>/<run>/fidelity/configs/<experiment>/<group>.yaml, with outputs in
-/project/cell_paint_mono/fidelity/dataset/<run>/<experiment>/<group>/.
+<fidelity_root>/<run>/<experiment>/<group>/. --fidelity_root defaults to
+/project/cell_paint_mono/fidelity/dataset for the real runs root and to
+<runs_root>/../fidelity/dataset for any other (a test root never writes to the real one).
 
 `merge` combines the per-plate merged exports of a group into
 <runs_root>/<run>/<experiment>/fidelity_inputs/<group>/ for the predictions and
@@ -76,7 +78,24 @@ def cells_features(channels, extra=()):
 
 
 # Channels: the ones MicroSplit predicted. The others (brightfield, phase, 647) are
-# the same raw images in both series, so their features are excluded.
+# the same raw images in both series, so their features are excluded. A list, or a
+# function of the group's analysis pipeline path (cpg0029: each batch stains other
+# channels; the predicted channels of cellprofiler_pipelines/channels.json without "Orig").
+CPG0029_CHANNELS = {
+    "2023_05_15_Batch1": ["DNA", "ER", "RNA", "AGP", "Mito"],          # standard_cp, mitobrilliant
+    "2023_05_17_Batch2": ["DNA", "ER", "RNA", "GP", "Mito", "Actin"],  # phalloidin_400ls
+    "2023_05_17_Batch3": ["DNA", "ER", "RNA", "AGP", "Mito"],          # post_chromalive_cp
+    "2023_08_02_Batch5": ["DNA", "CL488R", "CL488Y", "CL561YE"],       # chromalive
+}
+
+
+def cpg0029_channels(pipe):
+    batches = [b for b in CPG0029_CHANNELS if b in Path(pipe).name]
+    if len(batches) != 1:
+        raise SystemExit(f"cpg0029: no channel list for pipeline {pipe}")
+    return CPG0029_CHANNELS[batches[0]]
+
+
 EXPERIMENTS = {
     "cpg0000": dict(
         group=lambda parts, pipe: parts[0] + "_" + parts[1],
@@ -87,7 +106,7 @@ EXPERIMENTS = {
                        replicate_group_column=["Metadata_Plate"])),
     "cpg0029": dict(
         group=lambda parts, pipe: parts[0],
-        channels=["DNA", "CL488R", "CL488Y", "CL561YE"],
+        channels=cpg0029_channels,
         exclude=["RescaleIntensity", "Brightfield", "Phase", "_647"],
         well_pairs="all",
         replicate=dict(replicate_column="Metadata_compound", replicate_group_column=None)),
@@ -132,7 +151,14 @@ def merged_units(runs_root, run, exp):
     return units
 
 
-def plan(runs_root, run):
+def default_fidelity_root(runs_root):
+    """The real fidelity folder for the real runs root, a sibling folder for any other."""
+    if runs_root.resolve() == RUNS.resolve():
+        return FIDELITY_OUT
+    return runs_root.resolve().parent / "fidelity" / "dataset"
+
+
+def plan(runs_root, run, fidelity_root):
     import yaml
 
     if run == ORIGINAL_RUN:
@@ -158,10 +184,15 @@ def plan(runs_root, run):
             inputs = {ORIGINAL_RUN: runs_root / ORIGINAL_RUN / exp / "fidelity_inputs" / name,
                       run: runs_root / run / exp / "fidelity_inputs" / name}
             channels = settings["channels"]
+            if callable(channels):  # per pipeline: every plate folder of a group shares it
+                pipes = {original[r][1] for r in plates}
+                if len(pipes) != 1:
+                    raise SystemExit(f"{exp}/{name}: plate folders with different pipelines {sorted(pipes)}")
+                channels = channels(pipes.pop())
             config = dict(
                 reference_dir=str(inputs[ORIGINAL_RUN]),
                 test_dir=str(inputs[run]),
-                output_dir=str(FIDELITY_OUT / run / exp / name),
+                output_dir=str(fidelity_root / run / exp / name),
                 reference_label="original",
                 test_label=f"MicroSplit {run}",
                 compartments=COMPARTMENTS,
@@ -263,9 +294,17 @@ def main():
     parser.add_argument("index", nargs="?", type=int,
                         default=int(os.environ.get("SLURM_ARRAY_TASK_ID", 0)))
     parser.add_argument("--runs_root", type=Path, default=RUNS)
+    parser.add_argument("--fidelity_root", type=Path,
+                        help="fidelity outputs (default: see above, from --runs_root)")
     args = parser.parse_args()
     if args.step == "plan":
-        plan(args.runs_root, args.run)
+        root = args.fidelity_root or default_fidelity_root(args.runs_root)
+        if args.fidelity_root and root.resolve() == FIDELITY_OUT.resolve() and \
+                args.runs_root.resolve() != RUNS.resolve():
+            sys.exit(f"--fidelity_root {root} is the real fidelity folder; give another for runs root "
+                     f"{args.runs_root}")
+        print(f"fidelity outputs in {root}")
+        plan(args.runs_root, args.run, root)
     else:
         if args.index < 1:
             sys.exit("merge needs a group index (or SLURM_ARRAY_TASK_ID)")

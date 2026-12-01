@@ -113,7 +113,7 @@ listed), so run it again once everything is merged. It writes
 | Experiment | Groups | Channels compared (the ones MicroSplit predicted) |
 |---|---|---|
 | cpg0000 | design x cell line (4) | DNA, ER, RNA, AGP, Mito (brightfield excluded) |
-| cpg0029 | one per plate (5) | DNA, CL488R, CL488Y, CL561YE (brightfield, phase, 647 excluded) |
+| cpg0029 | one per plate (5) | per batch: DNA, ER, RNA, AGP, Mito (Batch1, 3); + GP, Actin instead of AGP (Batch2); DNA, CL488R, CL488Y, CL561YE (Batch5). Brightfield, phase, 647 excluded |
 | cpg0036 | cell line (2) | DNA, ER, AGP, Mito |
 | cpg0039 | batch (2: AgNP, DILI) | CorrGFP, CorrPI |
 
