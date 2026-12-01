@@ -276,6 +276,123 @@ def test_match_objects_ignores_objects_without_centroid():
 
 
 def test_standardise_fills_missing_values():
-    ref = pd.DataFrame({"f": [1.0, 2.0, 3.0], "g": [1.0, np.nan, 2.0]}, index=list("abc"))
+    ref = pd.DataFrame(
+        {"f": [1.0, 2.0, 3.0], "g": [1.0, np.nan, 2.0]}, index=list("abc")
+    )
     z_ref, z_test = standardise(ref, ref.copy())
     assert not z_ref.isna().any().any() and not z_test.isna().any().any()
+
+
+def write_run(folder, n_wells=4, n_cells=25, seed=0):
+    """A tiny CellProfiler export: one image per well, one compartment."""
+    rng = np.random.default_rng(seed)
+    folder.mkdir(parents=True, exist_ok=True)
+    image = pd.DataFrame(
+        {
+            "ImageNumber": np.arange(1, n_wells + 1),
+            "Metadata_Plate": "P1",
+            "Metadata_Well": [f"A{i:02d}" for i in range(1, n_wells + 1)],
+            "Metadata_Site": 1,
+        }
+    )
+    image.to_csv(folder / "Image.csv", index=False)
+    rows = []
+    for i in range(1, n_wells + 1):
+        for k in range(1, n_cells + 1):
+            rows.append(
+                {
+                    "ImageNumber": i,
+                    "ObjectNumber": k,
+                    "AreaShape_Area": rng.normal(100 + 5 * i, 10),
+                    "Intensity_MeanIntensity_DNA": rng.normal(1 + 0.1 * i, 0.2),
+                    "Intensity_MeanIntensity_RNA": rng.normal(2, 0.3),
+                }
+            )
+    pd.DataFrame(rows).to_csv(folder / "Nuclei.csv", index=False)
+
+
+def yard_config(tmp_path, ref, name, **kwargs):
+    from cellpaintmono.fidelity.config import FidelityConfig
+
+    settings = {
+        "compartments": ["Nuclei"],
+        "channels": ["DNA", "RNA"],
+        "n_shuffles": 3,
+        "n_shuffles_multivariate": 4,
+        "n_components": 2,
+    } | kwargs
+    return FidelityConfig(
+        reference_dir=ref, test_dir=ref, output_dir=tmp_path / name, **settings
+    )
+
+
+def test_yardstick_parts_give_the_same_pairs_and_distances(tmp_path):
+    from cellpaintmono.fidelity import yardstick
+
+    ref_dir = tmp_path / "ref"
+    write_run(ref_dir)
+    one = yard_config(tmp_path, ref_dir, "one")
+    three = yard_config(tmp_path, ref_dir, "three", yardstick_parts=3)
+    ref = yardstick.load_reference(one)
+    for part in (1, 2, 3):
+        yardstick.compute_part(three, ref, part)
+    assert (tmp_path / "three" / "yardstick" / "DONE").exists()
+    a, b = yardstick.load(one, ref), yardstick.load(three, ref)
+    assert a.pairs == b.pairs and len(a.pairs) == 6
+    np.testing.assert_allclose(a.distance["Nuclei"], b.distance["Nuclei"])
+    np.testing.assert_allclose(
+        a.multivariate["Nuclei"]["distance"], b.multivariate["Nuclei"]["distance"]
+    )
+    assert b.multivariate_null["Nuclei"].shape == (6, 4)
+    assert not np.isnan(b.noise["Nuclei"]).any()
+
+
+def test_yardstick_samples_pairs_and_refuses_other_settings(tmp_path):
+    from cellpaintmono.fidelity import yardstick
+
+    ref_dir = tmp_path / "ref"
+    write_run(ref_dir, n_wells=6)
+    config = yard_config(tmp_path, ref_dir, "out", max_well_pairs=5)
+    ref = yardstick.load_reference(config)
+    assert len(yardstick.load(config, ref).pairs) == 5  # of 15 possible
+    other = yard_config(tmp_path, ref_dir, "out", max_well_pairs=5, n_shuffles=7)
+    with pytest.raises(ValueError, match="other settings or data"):
+        yardstick.load(other, ref)
+
+
+def test_tables_read_back_with_their_index(tmp_path):
+    from cellpaintmono.fidelity.pipeline import read_tables, write_tables
+
+    tables = {
+        "plain": pd.DataFrame({"a": [1, 2], "b": ["x", "y"]}),
+        "indexed": pd.DataFrame(
+            {"Nuclei": [0.5]}, index=pd.Index(["Shape"], name="family")
+        ),
+    }
+    write_tables(tables, tmp_path)
+    back = read_tables(tmp_path)
+    pd.testing.assert_frame_equal(back["plain"], tables["plain"])
+    pd.testing.assert_frame_equal(back["indexed"], tables["indexed"])
+
+
+def test_multivariate_per_image_returns_every_shuffle():
+    rng = np.random.default_rng(0)
+    e = rng.normal(size=(8, 2))
+    images = np.array(["a"] * 4 + ["b"] * 4)
+    table, null = dist.multivariate_per_image(
+        e, e + 1, images, images, ["a", "b"], rng, 6, None, return_null=True
+    )
+    assert null.shape == (2, 6)
+    np.testing.assert_allclose(table["noise"], null.mean(axis=1))
+
+
+def test_yardstick_with_more_parts_than_pairs(tmp_path):
+    from cellpaintmono.fidelity import yardstick
+
+    ref_dir = tmp_path / "ref"
+    write_run(ref_dir, n_wells=3)  # 3 pairs
+    config = yard_config(tmp_path, ref_dir, "out", yardstick_parts=5)
+    ref = yardstick.load_reference(config)
+    yard = yardstick.load(config, ref)
+    assert len(yard.multivariate["Nuclei"]) == 3
+    assert yard.distance["Nuclei"].shape[0] == 3

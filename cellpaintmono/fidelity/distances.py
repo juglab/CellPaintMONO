@@ -103,17 +103,27 @@ def per_image_distances(
     Returns
     -------
     tuple of numpy.ndarray
-        Distance and mean shuffle distance, each shape (images, features).
+        Distance, mean shuffle distance and standard deviation of the shuffle
+        distances, each shape (images, features).
     """
     n_features = z_ref.shape[1]
     distance = np.full((len(image_ids), n_features), np.nan)
     noise = np.full((len(image_ids), n_features), np.nan)
+    noise_sd = np.full((len(image_ids), n_features), np.nan)
     for i, image_id in enumerate(image_ids):
         a, b = z_ref[ref_images == image_id], z_test[test_images == image_id]
         for j in range(n_features):
             distance[i, j] = w1(a[:, j], b[:, j])
-            noise[i, j] = w1_shuffle_null(a[:, j], b[:, j], rng, n_shuffles).mean()
-    return distance, noise
+            null = w1_shuffle_null(a[:, j], b[:, j], rng, n_shuffles)
+            noise[i, j], noise_sd[i, j] = _mean_sd(null)
+    return distance, noise, noise_sd
+
+
+def _mean_sd(null: npt.NDArray) -> tuple[float, float]:
+    """Mean and standard deviation of shuffle distances (NaN if all are NaN)."""
+    if np.isnan(null).all():
+        return np.nan, np.nan
+    return float(np.nanmean(null)), float(np.nanstd(null))
 
 
 def well_pairs(
@@ -182,17 +192,20 @@ def well_yardstick(
     Returns
     -------
     tuple of numpy.ndarray
-        Distance and mean shuffle distance, each shape (pairs, features).
+        Distance, mean shuffle distance and standard deviation of the shuffle
+        distances, each shape (pairs, features).
     """
     n_features = z_ref.shape[1]
     distance = np.full((len(pairs), n_features), np.nan)
     noise = np.full((len(pairs), n_features), np.nan)
+    noise_sd = np.full((len(pairs), n_features), np.nan)
     for k, (well_a, well_b) in enumerate(pairs):
         a, b = z_ref[ref_wells == well_a], z_ref[ref_wells == well_b]
         for j in range(n_features):
             distance[k, j] = w1(a[:, j], b[:, j])
-            noise[k, j] = w1_shuffle_null(a[:, j], b[:, j], rng, n_shuffles).mean()
-    return distance, noise
+            null = w1_shuffle_null(a[:, j], b[:, j], rng, n_shuffles)
+            noise[k, j], noise_sd[k, j] = _mean_sd(null)
+    return distance, noise, noise_sd
 
 
 def distortion_table(
@@ -331,7 +344,8 @@ def multivariate_per_image(
     rng: np.random.Generator,
     n_shuffles: int,
     max_cells: int | None,
-) -> pd.DataFrame:
+    return_null: bool = False,
+) -> pd.DataFrame | tuple[pd.DataFrame, npt.NDArray]:
     """Multivariate reference vs test distance per image with a permutation test.
 
     Parameters
@@ -352,14 +366,17 @@ def multivariate_per_image(
         Label shuffles per image.
     max_cells : int or None
         Cells subsampled per image and series.
+    return_null : bool
+        Also return every shuffle distance.
 
     Returns
     -------
-    pandas.DataFrame
+    pandas.DataFrame or tuple
         Per image: `distance`, `noise` (mean shuffle distance), `p_value`.
-        Images without cells in either series are left out.
+        Images without cells in either series are left out. With
+        `return_null`, also the shuffle distances, shape (rows, n_shuffles).
     """
-    rows = []
+    rows, nulls = [], []
     for image_id in image_ids:
         a = _subsample(e_ref[ref_images == image_id], max_cells, rng)
         b = _subsample(e_test[test_images == image_id], max_cells, rng)
@@ -367,6 +384,7 @@ def multivariate_per_image(
             continue  # no cells in one series (e.g. image skipped by FlagImage)
         observed = ot_distance(a, b)
         null = ot_shuffle_null(a, b, rng, n_shuffles)
+        nulls.append(null)
         rows.append(
             {
                 "image_id": image_id,
@@ -375,7 +393,10 @@ def multivariate_per_image(
                 "p_value": (1 + (null >= observed).sum()) / (1 + n_shuffles),
             }
         )
-    return pd.DataFrame(rows)
+    table = pd.DataFrame(rows, columns=["image_id", "distance", "noise", "p_value"])
+    if return_null:
+        return table, np.array(nulls).reshape(len(nulls), n_shuffles)
+    return table
 
 
 def multivariate_yardstick(
@@ -385,7 +406,8 @@ def multivariate_yardstick(
     rng: np.random.Generator,
     n_shuffles: int,
     max_cells: int | None,
-) -> pd.DataFrame:
+    return_null: bool = False,
+) -> pd.DataFrame | tuple[pd.DataFrame, npt.NDArray]:
     """Multivariate distance between reference cells of two wells.
 
     Parameters
@@ -402,24 +424,33 @@ def multivariate_yardstick(
         Label shuffles per pair.
     max_cells : int or None
         Cells subsampled per well.
+    return_null : bool
+        Also return every shuffle distance.
 
     Returns
     -------
-    pandas.DataFrame
-        Per pair: `well_a`, `well_b`, `distance`, `noise`.
+    pandas.DataFrame or tuple
+        Per pair: `well_a`, `well_b`, `distance`, `noise`. Pairs with a well
+        without cells are left out. With `return_null`, also the shuffle
+        distances, shape (rows, n_shuffles).
     """
-    rows = []
+    rows, nulls = [], []
     for well_a, well_b in pairs:
         a = _subsample(e_ref[ref_wells == well_a], max_cells, rng)
         b = _subsample(e_ref[ref_wells == well_b], max_cells, rng)
         if len(a) == 0 or len(b) == 0:
             continue
+        null = ot_shuffle_null(a, b, rng, n_shuffles)
+        nulls.append(null)
         rows.append(
             {
                 "well_a": well_a,
                 "well_b": well_b,
                 "distance": ot_distance(a, b),
-                "noise": ot_shuffle_null(a, b, rng, n_shuffles).mean(),
+                "noise": null.mean(),
             }
         )
-    return pd.DataFrame(rows)
+    table = pd.DataFrame(rows, columns=["well_a", "well_b", "distance", "noise"])
+    if return_null:
+        return table, np.array(nulls).reshape(len(nulls), n_shuffles)
+    return table

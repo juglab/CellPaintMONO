@@ -59,7 +59,16 @@ class FidelityConfig:
     well_pairs : {"all", "same_plate"}
         Which pairs of wells make up the well-to-well yardstick.
     max_well_pairs : int or None
-        Random subset of well pairs used for the yardstick; all pairs if None.
+        Random subset of well pairs used for the yardstick (the same number for
+        every group, so every yardstick is about equally precise); all pairs if
+        None or if there are fewer.
+    yardstick_dir : pathlib.Path or None
+        Where the yardstick is saved and read. It depends only on the reference
+        run, so test runs compared with the same reference can share one folder.
+        `<output_dir>/yardstick` if None.
+    yardstick_parts : int
+        The yardstick is computed in this many parts (each part can be its own
+        job, `scripts/fidelity/yardstick.py --part k`).
     seed : int
         Seed of every random step.
     example_features : list of str
@@ -127,7 +136,9 @@ class FidelityConfig:
     n_components: int = 30
     max_cells_multivariate: int | None = 2000
     well_pairs: Literal["all", "same_plate"] = "all"
-    max_well_pairs: int | None = None
+    max_well_pairs: int | None = 1000
+    yardstick_dir: Path | None = None
+    yardstick_parts: int = 1
     seed: int = 0
     example_features: list[str] = field(
         default_factory=lambda: [
@@ -180,11 +191,20 @@ class FidelityConfig:
         self.output_dir = Path(self.output_dir)
         if self.replicate_metadata is not None:
             self.replicate_metadata = Path(self.replicate_metadata)
+        if self.yardstick_dir is not None:
+            self.yardstick_dir = Path(self.yardstick_dir)
+        if self.yardstick_parts < 1:
+            raise ValueError("yardstick_parts must be at least 1")
 
     @property
     def table_dir(self) -> Path:
         """Folder for CSV tables."""
         return self.output_dir / "tables"
+
+    @property
+    def raw_dir(self) -> Path:
+        """Folder for the detailed numbers behind the tables (`.npz`)."""
+        return self.output_dir / "raw"
 
     @property
     def figure_dir(self) -> Path:

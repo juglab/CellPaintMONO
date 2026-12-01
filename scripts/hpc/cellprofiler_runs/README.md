@@ -113,25 +113,42 @@ listed), so run it again once everything is merged. It writes
 | Experiment | Groups | Channels compared (the ones MicroSplit predicted) |
 |---|---|---|
 | cpg0000 | design x cell line (4) | DNA, ER, RNA, AGP, Mito (brightfield excluded) |
-| cpg0029 | one per plate (5) | DNA, CL488R, CL488Y, CL561YE (brightfield, phase, 647 excluded) |
+| cpg0029 | one per plate (5) | per batch: DNA, ER, RNA, AGP, Mito (Batch1, 3); + GP, Actin instead of AGP (Batch2); DNA, CL488R, CL488Y, CL561YE (Batch5). Brightfield, phase, 647 excluded |
 | cpg0036 | cell line (2) | DNA, ER, AGP, Mito |
 | cpg0039 | batch (2: AgNP, DILI) | CorrGFP, CorrPI |
 
-Then two arrays: `merge` (the group's plate exports into
-`<runs_root>/<run>/<experiment>/fidelity_inputs/<group>/` and, once for all prediction runs,
-`<runs_root>/original/<experiment>/fidelity_inputs/<group>/`, with `Cells.Parent_Nuclei` and
-plate folder names as `Metadata_Plate` added for cpg0036 and a `Metadata_control` flag where
-the plate map has `Metadata_control_type`) and `fidelity` (`scripts/fidelity/run_all.py`,
-outputs in `/project/cell_paint_mono/fidelity/dataset/<run>/<experiment>/<group>/`). The
-shared original inputs are protected by a file lock (two runs' merges can run at the same
-time) and their `DONE` lists the plate folders; a reuse with other folders is refused.
+Then, per run:
+
+1. `merge` (one array task per group): the group's plate exports into
+   `<runs_root>/<run>/<experiment>/fidelity_inputs/<group>/` and, once for all prediction
+   runs, `<runs_root>/original/<experiment>/fidelity_inputs/<group>/`, with
+   `Cells.Parent_Nuclei` and plate folder names as `Metadata_Plate` added for cpg0036 and a
+   `Metadata_control` flag where the plate map has `Metadata_control_type`. The shared
+   original inputs are protected by a file lock (two runs' merges can run at the same
+   time) and their `DONE` lists the plate folders; a reuse with other folders is refused.
+2. `yardstick` (per group, an array of 20 parts; 2 for a `--test` run): the well-to-well
+   yardstick from the original cells only, 1000 random well pairs per group (decided
+   2026-12-01: the same number for every group, so every yardstick is equally precise).
+   It is the same for every prediction run, so it is computed once, in
+   `/project/cell_paint_mono/fidelity/dataset/yardstick/<experiment>/<group>/`. A group
+   whose yardstick is done, or queued by another run's submission (`SUBMITTED`), is not
+   submitted again; that run's fidelity job waits for the queued one.
+3. `fidelity` (one job per group, after its merge and yardstick):
+   `scripts/fidelity/run_all.py`, outputs in
+   `/project/cell_paint_mono/fidelity/dataset/<run>/<experiment>/<group>/` (tables, figures,
+   and `raw/` with every distance and shuffle result; see `scripts/fidelity/README.md`).
+   A group whose outputs are `DONE` is skipped.
+
+Jobs whose dependency failed are cancelled, so running `submit_fidelity.sh` again resubmits
+only what is missing. To redraw figures (or add new ones) from the saved results, without
+recomputing: `python scripts/fidelity/run_all.py --config <group config> --figures_only`.
 
 The feature groups of the summary table are the same for every experiment, so the
 summaries can be compared: `scripts/fidelity/compare_experiments.py --run <run>` (after the
 fidelity jobs; outputs in `fidelity/dataset/<run>/comparison/`).
 
-Comparing the posterior runs of a dataset with each other (`fidelity/posterior/`) is not
-implemented yet.
+Comparing the posterior runs of a dataset with each other (mmse vs sample_0 ... sample_4,
+`fidelity/posterior/`) is not implemented yet.
 
 Layout check of these scripts on the first run's outputs (symlinked into the new layout,
 concurrent merges of two runs sharing the originals):
