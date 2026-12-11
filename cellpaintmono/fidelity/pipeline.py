@@ -946,8 +946,16 @@ def read_tables(folder: str | Path) -> dict[str, pd.DataFrame]:
             "analysis steps again"
         )
     manifest = json.loads(manifest_path.read_text())
+    # Only empty cells are missing values: worked_example_null has the text "null",
+    # which pandas would read as missing by default. Floats are read back exactly.
     return {
-        name: pd.read_csv(folder / f"{name}.csv", index_col=0 if indexed else None)
+        name: pd.read_csv(
+            folder / f"{name}.csv",
+            index_col=0 if indexed else None,
+            keep_default_na=False,
+            na_values=[""],
+            float_precision="round_trip",
+        )
         for name, indexed in manifest.items()
         if (folder / f"{name}.csv").exists()
     }

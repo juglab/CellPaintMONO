@@ -22,6 +22,8 @@ TEST_COLOR = "#2F6FDB"
 LIGHT_TEST_COLOR = "#9DBDF2"
 DARK_REF_COLOR = "#7A7A7A"
 LIGHT_REF_COLOR = "#CFCFCF"
+# well profile heatmaps get well labels and best-match boxes up to this many wells
+MAX_LABELLED_WELLS = 30
 STRIP_FAMILIES = [
     "Shape",
     "Neighbours",
@@ -544,13 +546,21 @@ def plot_profiles(
     ):
         _letter(ax, letter)
         image = ax.imshow(table.to_numpy(), cmap="RdBu_r", norm=norm)
-        ticks = [well_labels.get(w, w) for w in table.columns]
-        ax.set_xticks(range(n), ticks, rotation=90)
-        ax.set_yticks(range(n), [well_labels.get(w, w) for w in table.index])
-        _box_best(ax, table)
+        if n <= MAX_LABELLED_WELLS:
+            ticks = [well_labels.get(w, w) for w in table.columns]
+            ax.set_xticks(range(n), ticks, rotation=90)
+            ax.set_yticks(range(n), [well_labels.get(w, w) for w in table.index])
+            _box_best(ax, table)
+            title += " (box = best match)"
+        else:
+            # too many wells for labels and boxes; same well order on both axes,
+            # so a correct match lies on the diagonal
+            ax.set_xticks([])
+            ax.set_yticks([])
+            title += f"\n({n} wells; correct match = diagonal)"
         ax.set_xlabel(f"{labels[0]} well profile")
         ax.set_ylabel(f"{labels[1]} well profile")
-        ax.set_title(title + " (box = best match)")
+        ax.set_title(title)
     fig.colorbar(image, ax=axes[1], fraction=0.046, label="profile correlation")
     ax = axes[2]
     _letter(ax, "c")
@@ -558,7 +568,12 @@ def plot_profiles(
     hi = distances[["ref_distance", "test_distance"]].max().max() * 1.05
     ax.plot([lo, hi], [lo, hi], color=LIGHT_REF_COLOR, lw=1)
     ax.scatter(
-        distances["ref_distance"], distances["test_distance"], s=12, color=TEST_COLOR
+        distances["ref_distance"],
+        distances["test_distance"],
+        s=12 if len(distances) <= 500 else 2,
+        alpha=1 if len(distances) <= 500 else 0.3,
+        color=TEST_COLOR,
+        lw=0,
     )
     ax.set_xlabel(f"distance between two wells, {labels[0]}")
     ax.set_ylabel(f"same pair, {labels[1]}")

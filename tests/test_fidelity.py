@@ -375,6 +375,18 @@ def test_tables_read_back_with_their_index(tmp_path):
     pd.testing.assert_frame_equal(back["indexed"], tables["indexed"])
 
 
+def test_tables_read_back_exactly(tmp_path):
+    from cellpaintmono.fidelity.pipeline import read_tables, write_tables
+
+    # "null" is the label of shuffle rows in worked_example_null, not a missing value.
+    values = np.random.default_rng(0).normal(size=200)
+    values[1] = np.nan
+    table = pd.DataFrame({"kind": ["null"] * 199 + ["other_well"], "value": values})
+    write_tables({"worked_example_null": table}, tmp_path)
+    back = read_tables(tmp_path)["worked_example_null"]
+    pd.testing.assert_frame_equal(back, table, check_exact=True)
+
+
 def test_multivariate_per_image_returns_every_shuffle():
     rng = np.random.default_rng(0)
     e = rng.normal(size=(8, 2))
