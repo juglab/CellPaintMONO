@@ -2,11 +2,11 @@
 
 | Folder | What |
 |---|---|
-| `cpg0036/`, `cpg0039/` | Pipelines we reconstructed or adapted (see their READMEs). The other published pipelines are used from `/project/cell_paint_mono/` (paths in `make_variants.py` and `scripts/hpc/cellprofiler_runs/plan.py`). |
+| `cpg0036/`, `cpg0039/` | Pipelines we reconstructed or adapted (see their READMEs). The other published pipelines are used from `/project/cell_paint_mono/` (paths in `make_variants.py` and `examples/cellprofiler_runs/plan.py`). |
 | `biological_channels/<experiment>/` | Every pipeline the runs use, restricted to the channels MicroSplit unmixes (cpg0029 also keeps its real brightfield). For the **original images** and for **predictions saved as uint16**. |
 | `float32/<experiment>/` | The same pipelines plus an ImageMath rescaling step. For **predictions saved as float32**. |
 | `channels.json` | Per pipeline: source file, predicted channels (rescaled in `float32/`), raw channels, dropped channels. |
-| `1_illumination_correction.cppipe`, `2_main_analysis.cppipe` | Default pipelines of the Nextflow workflow (`nextflow.config`); not used by the Slurm runs in `scripts/hpc/cellprofiler_runs/`. |
+| `1_illumination_correction.cppipe`, `2_main_analysis.cppipe` | Default pipelines of the Nextflow workflow (`nextflow.config`); not used by the Slurm runs in `examples/cellprofiler_runs/`. |
 
 `biological_channels/` and `float32/` are generated: do not edit them by hand. Change the
 source pipeline or `make_variants.py`, then run
@@ -75,7 +75,7 @@ name the predicted images `<name>Float32` (`FileName_OrigDNAFloat32`,
 
 Checked on 2 FOVs per experiment and cpg0029 batch through the real runner (A original
 uint16 + `biological_channels/` vs B float32 copy of the same pixels + `float32/` vs C mmse
-predictions): `scripts/hpc/cellprofiler_runs/float32_check/`, results and figures in
+predictions): `examples/cellprofiler_runs/float32_check/`, results and figures in
 `/project/cell_paint_mono/cellpaintmono/workflow_tests/float32_pipeline_check/`.
 
 Do **not** use `float32/` for uint16 images: they would be divided by 65535 twice.

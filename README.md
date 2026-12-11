@@ -119,8 +119,8 @@ The steps, outputs and methods are described in
 ### Per-dataset CellProfiler runs
 
 Each dataset was published with its own CellProfiler pipelines and version.
-`scripts/hpc/cellprofiler_runs/` runs these pipelines on the original and predicted
-images with Slurm arrays; see its [README](scripts/hpc/cellprofiler_runs/README.md).
+`examples/cellprofiler_runs/` runs these pipelines on the original and predicted
+images with Slurm arrays; see its [README](examples/cellprofiler_runs/README.md).
 
 ## Datasets
 

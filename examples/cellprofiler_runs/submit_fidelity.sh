@@ -2,7 +2,7 @@
 # Feature fidelity of one prediction run against the original run, every group of the four
 # experiments (run on the login node, after the CellProfiler merges of both runs are done).
 #
-#   scripts/hpc/cellprofiler_runs/submit_fidelity.sh <run> [group index ...]
+#   examples/cellprofiler_runs/submit_fidelity.sh <run> [group index ...]
 #
 # Writes the group plan and configs (fidelity_inputs.py plan <run>), then submits:
 #
@@ -32,7 +32,7 @@
 set -euo pipefail
 run=${1:?usage: submit_fidelity.sh <run> [group index ...]}; shift
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-repo=$(cd "$here/../../.." && pwd)
+repo=$(cd "$here/../.." && pwd)
 runs_root=${RUNS_ROOT:-/project/cell_paint_mono/cellprofiler_runs}
 py=$repo/.venv/bin/python
 groups=$runs_root/$run/fidelity/groups.tsv

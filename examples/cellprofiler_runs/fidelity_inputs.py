@@ -237,7 +237,7 @@ def plan(runs_root, run, fidelity_root):
             path = runs_root / run / "fidelity" / "configs" / exp / f"{name}.yaml"
             path.parent.mkdir(parents=True, exist_ok=True)
             with open(path, "w") as handle:
-                handle.write(f"# Written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py plan {run}\n"
+                handle.write(f"# Written by examples/cellprofiler_runs/fidelity_inputs.py plan {run}\n"
                              f"# {exp} group {name}: {len(plates)} plate folders, original vs {run}.\n")
                 yaml.safe_dump(config, handle, sort_keys=False)
             rows.append(dict(index=len(rows) + 1, experiment=exp, group=name, n_plates=len(plates),

@@ -15,7 +15,7 @@ step=${1:?step}; plan=${2:?plan dir}; task=${3:-${SLURM_ARRAY_TASK_ID:?task}}
 # Slurm runs a copy of this script from its spool folder, so submit.sh passes the real folder.
 here=${CP_RUNS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 [ -f "$here/make_load_data.py" ] || { echo "scripts not found in $here (set CP_RUNS_DIR)" >&2; exit 2; }
-repo=$(cd "$here/../../.." && pwd)
+repo=$(cd "$here/../.." && pwd)
 
 field() {  # field <tsv> <row number (1-based, after header)> <column name>
     awk -F'\t' -v r="$2" -v c="$3" '{sub(/\r$/, "")} NR==1{for(i=1;i<=NF;i++) if($i==c) k=i; if(!k){print "no column " c > "/dev/stderr"; exit 1}; next} NR==r+1{print $k; found=1} END{if(!found) exit 1}' "$1"

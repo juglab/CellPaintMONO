@@ -1,8 +1,8 @@
 #!/bin/bash
 # Plan and submit one CellProfiler run of one experiment (run on the login node).
 #
-#   scripts/hpc/cellprofiler_runs/submit.sh <experiment> original --predictions TREE [--runs_root DIR] [--test]
-#   scripts/hpc/cellprofiler_runs/submit.sh <experiment> <run> [--predictions TREE] [--runs_root DIR] [--test]
+#   examples/cellprofiler_runs/submit.sh <experiment> original --predictions TREE [--runs_root DIR] [--test]
+#   examples/cellprofiler_runs/submit.sh <experiment> <run> [--predictions TREE] [--runs_root DIR] [--test]
 #
 # A run is one series: `original` (the original images, run once per experiment) or a
 # prediction run (mmse, sample_0, ...; --predictions defaults to predictions_posterior/<run>).

@@ -1,7 +1,7 @@
 """Compare feature fidelity across experiments and groups.
 
 Reads the summary tables of every fidelity group of one prediction run (groups.tsv
-written by scripts/hpc/cellprofiler_runs/fidelity_inputs.py) and puts them side by side.
+written by examples/cellprofiler_runs/fidelity_inputs.py) and puts them side by side.
 Only summary tables are combined, never the per-cell features.
 
     python scripts/fidelity/compare_experiments.py --run RUN [--output DIR]

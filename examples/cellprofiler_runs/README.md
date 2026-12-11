@@ -49,10 +49,10 @@ Check of the pipeline variants and of this runner on a few FOVs: `float32_check/
 ```
 cd ~/Desktop/repos/CellPaintMONO
 # once per experiment: the original images (any posterior tree has the same originals)
-scripts/hpc/cellprofiler_runs/submit.sh cpg0039 original --predictions /project/cell_paint_mono/predictions_posterior/mmse
+examples/cellprofiler_runs/submit.sh cpg0039 original --predictions /project/cell_paint_mono/predictions_posterior/mmse
 # then each prediction run (tree: predictions_posterior/<run>, or --predictions TREE)
-scripts/hpc/cellprofiler_runs/submit.sh cpg0039 mmse
-scripts/hpc/cellprofiler_runs/submit.sh cpg0039 sample_0      # ... sample_4
+examples/cellprofiler_runs/submit.sh cpg0039 mmse
+examples/cellprofiler_runs/submit.sh cpg0039 sample_0      # ... sample_4
 ```
 
 Likewise cpg0000, cpg0029, cpg0036. A prediction run can be submitted as soon as the
@@ -99,8 +99,8 @@ Notes from the first full run (2026-11-24):
 After the merges of the original run and of the prediction run:
 
 ```
-scripts/hpc/cellprofiler_runs/submit_fidelity.sh mmse          # all groups; or give group indices
-scripts/hpc/cellprofiler_runs/submit_fidelity.sh sample_0      # ...
+examples/cellprofiler_runs/submit_fidelity.sh mmse          # all groups; or give group indices
+examples/cellprofiler_runs/submit_fidelity.sh sample_0      # ...
 ```
 
 `fidelity_inputs.py plan <run>` defines the fidelity groups (plate folders analysed with the

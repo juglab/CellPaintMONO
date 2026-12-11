@@ -2,7 +2,7 @@
 
     python3 cellprofiler_pipelines/make_variants.py [--check]
 
-For every pipeline the CellProfiler runs use (see scripts/hpc/cellprofiler_runs/plan.py)
+For every pipeline the CellProfiler runs use (see examples/cellprofiler_runs/plan.py)
 this writes two copies next to this script:
 
   biological_channels/<experiment>/<name>.cppipe
