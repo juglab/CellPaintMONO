@@ -106,10 +106,12 @@ def cpg0039(plate_dir, row):
 # analysis task, merge_mem: per merge task, cpus: per task. Sized from the first full run
 # (sacct, 2026-11-24): analysis peak RSS <= 2.0 G (all experiments), merge peak 18.3 G for
 # cpg0029 and <= 2.0 G for the others; cpg0039 (RunCellpose) uses about 1.2 CPUs.
+# cpg0036 merges of MEDINA_HepG2_B1001_R1/R2 (mmse, sample_0) ran out of memory at 4G
+# (2026-12-03), so merge_mem is 12G there.
 EXPERIMENTS = {
     "cpg0000": dict(folder="cpg0000-jump-pilot", spec=cpg0000, chunk=20, mem="4G", merge_mem="4G", cpus=1),
     "cpg0029": dict(folder="cpg0029-chroma-pilot", spec=cpg0029, chunk=10, mem="4G", merge_mem="28G", cpus=1),
-    "cpg0036": dict(folder="cpg0036-EU-OS-bioactives", spec=cpg0036, chunk=40, mem="4G", merge_mem="4G", cpus=1),
+    "cpg0036": dict(folder="cpg0036-EU-OS-bioactives", spec=cpg0036, chunk=40, mem="4G", merge_mem="12G", cpus=1),
     "cpg0039": dict(folder="cpg0039-garcia-fossa-livecellpainting", spec=cpg0039, chunk=30, mem="4G",
                     merge_mem="4G", cpus=2),
 }
@@ -119,8 +121,18 @@ TEST_WELLS = 4  # --test: whole wells per plate folder
 # nuclei threshold falls into the noise and IdentifyPrimaryObjects ran past the 6 h limit
 # twice (jobs 46052845, 46067861). Fidelity compares only FOVs present in both series, so
 # the MicroSplit copy of this FOV drops out there.
+# The third field is a series (original, microsplit) or a single run (sample_0, ...).
+# Prediction FOVs CellProfiler cannot finish (2026-12-03, checked in Fiji by the user):
+# - BR00116995 C03 site 7: empty field (original has 0 cells); IdentifySecondaryObjects
+#   hangs past the 2.5 h limit in sample_0 (twice) and sample_2.
+# - cpg0039 220607_092050_Plate_1 C11 site 1: normal image (6 cells in the original), but in
+#   sample_1 the vesicle step's three-class Otsu stops ("only 2 different values").
+# fidelity_inputs.py leaves these FOVs out of every run and of the originals.
 EXCLUDE_FOVS = {
     ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "original", "I07", "3"),
+    ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "sample_0", "C03", "7"),
+    ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "sample_2", "C03", "7"),
+    ("cpg0039", "220607_092050_Plate_1", "sample_1", "C11", "1"),
 }
 
 
@@ -350,8 +362,9 @@ def main():
             if not os.path.isfile(pipe):
                 raise SystemExit("missing pipeline: " + pipe)
         excluded = {i + 1 for i, row in enumerate(rows)
-                    if (args.experiment, os.path.basename(plate_dir), series,
-                        row.get("Metadata_Well"), row.get("Metadata_Site")) in EXCLUDE_FOVS}
+                    if any((args.experiment, os.path.basename(plate_dir), key,
+                            row.get("Metadata_Well"), row.get("Metadata_Site")) in EXCLUDE_FOVS
+                           for key in (series, args.run))}
         image = spec.get("image", IMAGES + "/cellprofiler-cellprofiler-{}.img".format(spec["version"]))
         unit = len(units) + 1
         units.append(dict(unit=unit, run=args.run, experiment=args.experiment, plate_dir=plate_dir,

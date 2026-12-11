@@ -50,6 +50,9 @@ code needs:
 - Metadata_control (True for wells with a Metadata_control_type, e.g. negcon), so
   control wells are not drawn as replicate sets.
 
+FOVs in EXCLUDE_FOVS are left out of both series before merging (the images and their
+objects), so every prediction run and the original compare the same FOVs.
+
 Only the compartments compared by the fidelity analysis are written.
 """
 
@@ -69,6 +72,16 @@ YARDSTICK_PARTS = 20  # at most 50 pairs per part: about 2 h for a full cpg0029 
 TEST_YARDSTICK_PARTS = 2  # a test group has 4 wells, 6 pairs
 COMPARTMENTS = ["Nuclei", "Cells", "Cytoplasm"]
 SERIES = ("original", "microsplit")
+# FOVs left out of the fidelity inputs of every run and the originals: (experiment, plate
+# folder name, well, site). Each is also skipped by CellProfiler in some runs (plan.py
+# EXCLUDE_FOVS); the list of excluded FOVs with reasons is cellpaintmono-hub
+# experiments/excluded_fovs.csv. The 5 empty cpg0029 FOVs are not here: they are already
+# missing from the LoadData files of both series.
+EXCLUDE_FOVS = {
+    ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "I07", "3"),  # empty field
+    ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "C03", "7"),  # empty field
+    ("cpg0039", "220607_092050_Plate_1", "C11", "1"),  # CellProfiler fails in sample_1
+}
 
 
 def feature_groups(channels):
@@ -270,6 +283,26 @@ def add_columns(export, exp):
     return export
 
 
+def drop_excluded(export, exp, plate):
+    """Remove the FOVs of EXCLUDE_FOVS (images and their objects) from one plate export.
+
+    Returns the export and the (well, site) pairs removed."""
+    wanted = {(well, site) for e, p, well, site in EXCLUDE_FOVS if e == exp and p == plate}
+    if not wanted:
+        return export, []
+    import pandas as pd
+
+    image = export.image
+    sites = image["Metadata_Site"].astype(str).str.replace(r"\.0$", "", regex=True)
+    hit = [(w, s) in wanted for w, s in zip(image["Metadata_Well"].astype(str), sites)]
+    hit = pd.Series(hit, index=image.index)
+    numbers = set(image.loc[hit, "ImageNumber"])
+    export.image = image.loc[~hit]
+    export.objects = {k: v.loc[~v["ImageNumber"].isin(numbers)] for k, v in export.objects.items()}
+    removed = sorted(zip(image.loc[hit, "Metadata_Well"].astype(str), sites[hit]))
+    return export, removed
+
+
 def merge(runs_root, run, index):
     from cellpaintmono.workflow.exports import merge_exports, read_export, validate_joins, write_export
     from cellpaintmono.workflow.merge_exports import drop_experiment_wide_values
@@ -292,11 +325,14 @@ def merge(runs_root, run, index):
                 print(f"{label}: already done")
                 continue
             print(f"{label}: merging {len(folders)} plate folders", flush=True)
-            exports = []
+            exports, removed = [], []
             for folder in folders:
                 export = read_export(folder)
+                plate = Path(folder).parent.name  # <plate folder>/merged
+                export, gone = drop_excluded(export, exp, plate)
+                removed += [f"{plate} {well} site {site}" for well, site in gone]
                 if exp == "cpg0036":  # sites reuse plate names (B1001_R1..R4): use the folder name
-                    export.image["Metadata_Plate"] = Path(folder).parent.name  # <plate folder>/merged
+                    export.image["Metadata_Plate"] = plate
                 export.objects = {k: v for k, v in export.objects.items() if k in COMPARTMENTS}
                 exports.append(export)
             merged = merge_exports(exports)
@@ -307,10 +343,13 @@ def merge(runs_root, run, index):
             if report.errors:
                 raise SystemExit("Join validation failed:\n" + "\n".join(report.errors))
             write_export(merged, out)
+            if removed:
+                (out / "excluded_fovs.txt").write_text("".join(r + "\n" for r in removed))
             done.write_text(f"{len(merged.image)} images from {len(folders)} plate folders:\n"
                             + "".join(f + "\n" for f in folders))
             print(f"{label}: {len(merged.image)} images, "
-                  + ", ".join(f"{k} {len(v)}" for k, v in merged.objects.items()), flush=True)
+                  + ", ".join(f"{k} {len(v)}" for k, v in merged.objects.items())
+                  + (f"; left out (EXCLUDE_FOVS): {', '.join(removed)}" if removed else ""), flush=True)
 
 
 def main():
