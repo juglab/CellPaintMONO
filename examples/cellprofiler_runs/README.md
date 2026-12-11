@@ -22,11 +22,11 @@ tree `predictions/` does not, for cpg0029, and would need its own originals run.
 |---|---|---|---|
 | cpg0000 | 4.0.6 | official | CPJUMP1 `illum_without_batchfile`, `analysis_without_batchfile_406` |
 | cpg0029 | 4.2.4 | official | deposited, per batch (from the image path) |
-| cpg0036 | 4.1.3 | official | `cellprofiler_pipelines/cpg0036/` (JUMP v3 reconstruction) |
-| cpg0039 | 4.2.5 | + RunCellpose (`containers/`) | illum `cellprofiler_pipelines/cpg0039/`, analysis deposited per batch (AgNP: images renamed to GFP / PropidiumIodide) |
+| cpg0036 | 4.1.3 | official | `examples/cellprofiler_pipelines/cpg0036/` (JUMP v3 reconstruction) |
+| cpg0039 | 4.2.5 | + RunCellpose (`containers/`) | illum `examples/cellprofiler_pipelines/cpg0039/`, analysis deposited per batch (AgNP: images renamed to GFP / PropidiumIodide) |
 
 **Pipelines and channels** (since 2026-11-27): the runs use the generated copies in
-`cellprofiler_pipelines/` (see its README), which keep only the channels MicroSplit unmixes
+`examples/cellprofiler_pipelines/` (see its README), which keep only the channels MicroSplit unmixes
 (plus cpg0029's real brightfield):
 
 - `biological_channels/` for the original series and for uint16 predictions;
@@ -144,7 +144,7 @@ only what is missing. To redraw figures (or add new ones) from the saved results
 recomputing: `python scripts/fidelity/run_all.py --config <group config> --figures_only`.
 
 The feature groups of the summary table are the same for every experiment, so the
-summaries can be compared: `scripts/fidelity/compare_experiments.py --run <run>` (after the
+summaries can be compared: `examples/compare_experiments.py --run <run>` (after the
 fidelity jobs; outputs in `fidelity/dataset/<run>/comparison/`).
 
 Comparing the posterior runs of a dataset with each other (mmse vs sample_0 ... sample_4,

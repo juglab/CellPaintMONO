@@ -1,6 +1,6 @@
 """Generate the biological_channels/ and float32/ variants of the CellProfiler pipelines.
 
-    python3 cellprofiler_pipelines/make_variants.py [--check]
+    python3 examples/cellprofiler_pipelines/make_variants.py [--check]
 
 For every pipeline the CellProfiler runs use (see examples/cellprofiler_runs/plan.py)
 this writes two copies next to this script:
@@ -277,7 +277,7 @@ def add_scaling(modules, channels, where=""):
         raise SystemExit("LoadData 'Rescale intensities?' is {!r}, expected Yes".format(rescale))
     attrs = ("svn_version:'Unknown'|variable_revision_number:5|show_window:False|"
              "notes:['Float32 prediction on the raw intensity scale divided by 65535, as "
-             "CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|"
+             "CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|"
              "batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False")
     scaled = [image_math(attrs, name + SUFFIX, name) for name in channels]
     rest = [copy.deepcopy(m) for m in modules[1:]]

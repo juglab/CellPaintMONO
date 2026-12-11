@@ -236,7 +236,7 @@
     ]
   },
   "cpg0036/illum.cppipe": {
-    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0036/cpg0036_illum.cppipe",
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/examples/cellprofiler_pipelines/cpg0036/cpg0036_illum.cppipe",
     "predicted_channels": [
       "OrigDNA",
       "OrigER",
@@ -253,7 +253,7 @@
     ]
   },
   "cpg0036/analysis.cppipe": {
-    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0036/cpg0036_analysis.cppipe",
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/examples/cellprofiler_pipelines/cpg0036/cpg0036_analysis.cppipe",
     "predicted_channels": [
       "OrigDNA",
       "OrigER",
@@ -270,7 +270,7 @@
     ]
   },
   "cpg0039/illum.cppipe": {
-    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/cellprofiler_pipelines/cpg0039/cpg0039_illum.cppipe",
+    "source": "/home/diya.srivastava/Desktop/repos/CellPaintMONO/examples/cellprofiler_pipelines/cpg0039/cpg0039_illum.cppipe",
     "predicted_channels": [
       "AOGFP",
       "AOPI"

@@ -16,7 +16,7 @@ LoadData:[module_num:1|svn_version:'Unknown'|variable_revision_number:6|show_win
     Select metadata tags for grouping:Well,Site,Plate
     Rescale intensities?:Yes
 
-ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Operation:None
     Raise the power of the result by:1.0
     Multiply the result by:1.0
@@ -35,7 +35,7 @@ ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_wi
     Multiply the second image by:1.0
     Measurement:
 
-ImageMath:[module_num:3|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ImageMath:[module_num:3|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Operation:None
     Raise the power of the result by:1.0
     Multiply the result by:1.0

@@ -4,8 +4,8 @@ Reads the summary tables of every fidelity group of one prediction run (groups.t
 written by examples/cellprofiler_runs/fidelity_inputs.py) and puts them side by side.
 Only summary tables are combined, never the per-cell features.
 
-    python scripts/fidelity/compare_experiments.py --run RUN [--output DIR]
-    python scripts/fidelity/compare_experiments.py --groups TSV --fidelity_dir DIR --output DIR
+    python examples/compare_experiments.py --run RUN [--output DIR]
+    python examples/compare_experiments.py --groups TSV --fidelity_dir DIR --output DIR
 
 --run reads <runs>/<run>/fidelity/groups.tsv and the results in
 /project/cell_paint_mono/fidelity/dataset/<run>/, and writes to <that>/comparison/.

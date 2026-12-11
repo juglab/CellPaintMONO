@@ -2,21 +2,40 @@ CellProfiler Pipeline: http://www.cellprofiler.org
 Version:5
 DateRevision:424
 GitHash:
-ModuleCount:27
+ModuleCount:26
 HasImagePlaneDetails:False
 
 LoadData:[module_num:1|svn_version:'Unknown'|variable_revision_number:6|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Input data file location:Default Input Folder sub-folder|Desktop\\load_data_csv\\BR00122247
+    Input data file location:Elsewhere...|D:\CDoT_Batch3\load_data_csv\BR00122248
     Name of the file:load_data_with_illum.csv
     Load images based on this data?:Yes
-    Base image location:Elsewhere...| Desktop\2023_05_17_Batch2\images\PLATE_ID\Images
+    Base image location:Elsewhere...| Desktop\2023_05_15_Batch1\images\PLATE_ID\Images
     Process just a range of rows?:No
     Rows to process:3457,6912
     Group images by metadata?:Yes
     Select metadata tags for grouping:Plate,Well,Site
     Rescale intensities?:Yes
 
-ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Operation:None
+    Raise the power of the result by:1.0
+    Multiply the result by:1.0
+    Add to result:0.0
+    Set values less than 0 equal to 0?:Yes
+    Set values greater than 1 equal to 1?:Yes
+    Replace invalid values with 0?:Yes
+    Ignore the image masks?:No
+    Name the output image:OrigAGP
+    Image or measurement?:Image
+    Select the first image:OrigAGPFloat32
+    Multiply the first image by:1.5259021896696422e-05
+    Measurement:
+    Image or measurement?:Image
+    Select the second image:
+    Multiply the second image by:1.0
+    Measurement:
+
+ImageMath:[module_num:3|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Operation:None
     Raise the power of the result by:1.0
     Multiply the result by:1.0
@@ -35,7 +54,7 @@ ImageMath:[module_num:2|svn_version:'Unknown'|variable_revision_number:5|show_wi
     Multiply the second image by:1.0
     Measurement:
 
-ImageMath:[module_num:3|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ImageMath:[module_num:4|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Operation:None
     Raise the power of the result by:1.0
     Multiply the result by:1.0
@@ -54,64 +73,7 @@ ImageMath:[module_num:3|svn_version:'Unknown'|variable_revision_number:5|show_wi
     Multiply the second image by:1.0
     Measurement:
 
-ImageMath:[module_num:4|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Operation:None
-    Raise the power of the result by:1.0
-    Multiply the result by:1.0
-    Add to result:0.0
-    Set values less than 0 equal to 0?:Yes
-    Set values greater than 1 equal to 1?:Yes
-    Replace invalid values with 0?:Yes
-    Ignore the image masks?:No
-    Name the output image:OrigGP
-    Image or measurement?:Image
-    Select the first image:OrigGPFloat32
-    Multiply the first image by:1.5259021896696422e-05
-    Measurement:
-    Image or measurement?:Image
-    Select the second image:
-    Multiply the second image by:1.0
-    Measurement:
-
-ImageMath:[module_num:5|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Operation:None
-    Raise the power of the result by:1.0
-    Multiply the result by:1.0
-    Add to result:0.0
-    Set values less than 0 equal to 0?:Yes
-    Set values greater than 1 equal to 1?:Yes
-    Replace invalid values with 0?:Yes
-    Ignore the image masks?:No
-    Name the output image:OrigActin
-    Image or measurement?:Image
-    Select the first image:OrigActinFloat32
-    Multiply the first image by:1.5259021896696422e-05
-    Measurement:
-    Image or measurement?:Image
-    Select the second image:
-    Multiply the second image by:1.0
-    Measurement:
-
-ImageMath:[module_num:6|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Operation:None
-    Raise the power of the result by:1.0
-    Multiply the result by:1.0
-    Add to result:0.0
-    Set values less than 0 equal to 0?:Yes
-    Set values greater than 1 equal to 1?:Yes
-    Replace invalid values with 0?:Yes
-    Ignore the image masks?:No
-    Name the output image:OrigRNA
-    Image or measurement?:Image
-    Select the first image:OrigRNAFloat32
-    Multiply the first image by:1.5259021896696422e-05
-    Measurement:
-    Image or measurement?:Image
-    Select the second image:
-    Multiply the second image by:1.0
-    Measurement:
-
-ImageMath:[module_num:7|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ImageMath:[module_num:5|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Operation:None
     Raise the power of the result by:1.0
     Multiply the result by:1.0
@@ -130,44 +92,31 @@ ImageMath:[module_num:7|svn_version:'Unknown'|variable_revision_number:5|show_wi
     Multiply the second image by:1.0
     Measurement:
 
-CorrectIlluminationApply:[module_num:8|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Select the input image:OrigDNA
-    Name the output image:DNA
-    Select the illumination function:IllumDNA
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigER
-    Name the output image:ER
-    Select the illumination function:IllumER
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigGP
-    Name the output image:GP
-    Select the illumination function:IllumGP
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigActin
-    Name the output image:Actin
-    Select the illumination function:IllumActin
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigRNA
-    Name the output image:RNA
-    Select the illumination function:IllumRNA
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigBrightfield
-    Name the output image:Brightfield
-    Select the illumination function:IllumBrightfield
-    Select how the illumination function is applied:Divide
-    Select the input image:OrigMito
-    Name the output image:Mito
-    Select the illumination function:IllumMito
-    Select how the illumination function is applied:Divide
-    Set output image values less than 0 equal to 0?:Yes
-    Set output image values greater than 1 equal to 1?:Yes
+ImageMath:[module_num:6|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['Float32 prediction on the raw intensity scale divided by 65535, as CellProfiler does for uint16 images (examples/cellprofiler_pipelines/make_variants.py).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Operation:None
+    Raise the power of the result by:1.0
+    Multiply the result by:1.0
+    Add to result:0.0
+    Set values less than 0 equal to 0?:Yes
+    Set values greater than 1 equal to 1?:Yes
+    Replace invalid values with 0?:Yes
+    Ignore the image masks?:No
+    Name the output image:OrigRNA
+    Image or measurement?:Image
+    Select the first image:OrigRNAFloat32
+    Multiply the first image by:1.5259021896696422e-05
+    Measurement:
+    Image or measurement?:Image
+    Select the second image:
+    Multiply the second image by:1.0
+    Measurement:
 
-MeasureImageQuality:[module_num:9|svn_version:'Unknown'|variable_revision_number:6|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+MeasureImageQuality:[module_num:7|svn_version:'Unknown'|variable_revision_number:6|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Calculate metrics for which images?:Select...
     Image count:1
     Scale count:4
     Threshold count:1
-    Select the images to measure:OrigActin, OrigBrightfield, OrigDNA, OrigER, OrigGP, OrigMito, OrigRNA
+    Select the images to measure:OrigAGP, OrigBrightfield, OrigDNA, OrigER, OrigMito, OrigRNA
     Include the image rescaling value?:Yes
     Calculate blur metrics?:Yes
     Spatial scale for blur measurements:5
@@ -184,13 +133,41 @@ MeasureImageQuality:[module_num:9|svn_version:'Unknown'|variable_revision_number
     Minimize the weighted variance or the entropy?:Weighted variance
     Assign pixels in the middle intensity class to the foreground or the background?:Foreground
 
-IdentifyPrimaryObjects:[module_num:10|svn_version:'Unknown'|variable_revision_number:15|show_window:False|notes:['']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+CorrectIlluminationApply:[module_num:8|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Select the input image:OrigDNA
+    Name the output image:DNA
+    Select the illumination function:IllumDNA
+    Select how the illumination function is applied:Divide
+    Select the input image:OrigER
+    Name the output image:ER
+    Select the illumination function:IllumER
+    Select how the illumination function is applied:Divide
+    Select the input image:OrigAGP
+    Name the output image:AGP
+    Select the illumination function:IllumAGP
+    Select how the illumination function is applied:Divide
+    Select the input image:OrigRNA
+    Name the output image:RNA
+    Select the illumination function:IllumRNA
+    Select how the illumination function is applied:Divide
+    Select the input image:OrigMito
+    Name the output image:Mito
+    Select the illumination function:IllumMito
+    Select how the illumination function is applied:Divide
+    Select the input image:OrigBrightfield
+    Name the output image:Brightfield
+    Select the illumination function:IllumBrightfield
+    Select how the illumination function is applied:Divide
+    Set output image values less than 0 equal to 0?:Yes
+    Set output image values greater than 1 equal to 1?:Yes
+
+IdentifyPrimaryObjects:[module_num:9|svn_version:'Unknown'|variable_revision_number:15|show_window:False|notes:['']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select the input image:DNA
     Name the primary objects to be identified:Nuclei
     Typical diameter of objects, in pixel units (Min,Max):20,200
     Discard objects outside the diameter range?:Yes
     Discard objects touching the border of the image?:Yes
-    Method to distinguish clumped objects:Intensity
+    Method to distinguish clumped objects:Shape
     Method to draw dividing lines between clumped objects:Shape
     Size of smoothing filter:10
     Suppress local maxima that are closer than this minimum allowed distance:8
@@ -220,13 +197,13 @@ IdentifyPrimaryObjects:[module_num:10|svn_version:'Unknown'|variable_revision_nu
     # of deviations:2
     Thresholding method:Otsu
 
-IdentifySecondaryObjects:[module_num:11|svn_version:'Unknown'|variable_revision_number:10|show_window:False|notes:['']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+IdentifySecondaryObjects:[module_num:10|svn_version:'Unknown'|variable_revision_number:10|show_window:False|notes:[' 0.012->0.014']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select the input objects:Nuclei
     Name the objects to be identified:Cells
     Select the method to identify the secondary objects:Watershed - Image
     Select the input image:RNA
     Number of pixels by which to expand the primary objects:10
-    Regularization factor:0.01
+    Regularization factor:0.00001
     Discard secondary objects touching the border of the image?:No
     Discard the associated primary objects?:No
     Name the new primary objects:FilteredNuclei
@@ -236,7 +213,7 @@ IdentifySecondaryObjects:[module_num:11|svn_version:'Unknown'|variable_revision_
     Thresholding method:Otsu
     Threshold smoothing scale:1.3488
     Threshold correction factor:0.7
-    Lower and upper bounds on threshold:0.015,.06
+    Lower and upper bounds on threshold:0.014,.06
     Manual threshold:0.0
     Select the measurement to threshold with:None
     Two-class or three-class thresholding?:Three classes
@@ -250,14 +227,14 @@ IdentifySecondaryObjects:[module_num:11|svn_version:'Unknown'|variable_revision_
     # of deviations:2
     Thresholding method:Otsu
 
-IdentifyTertiaryObjects:[module_num:12|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+IdentifyTertiaryObjects:[module_num:11|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select the larger identified objects:Cells
     Select the smaller identified objects:Nuclei
     Name the tertiary objects to be identified:Cytoplasm
     Shrink smaller object prior to subtraction?:Yes
 
-MeasureColocalization:[module_num:13|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
-    Select images to measure:Actin, DNA, ER, GP, Mito, RNA
+MeasureColocalization:[module_num:12|svn_version:'Unknown'|variable_revision_number:5|show_window:False|notes:['']|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+    Select images to measure:AGP, DNA, ER, Mito, RNA
     Set threshold as percentage of maximum intensity for the images:15.0
     Select where to measure correlation:Within objects
     Select objects to measure:Nuclei, Cytoplasm, Cells
@@ -269,8 +246,8 @@ MeasureColocalization:[module_num:13|svn_version:'Unknown'|variable_revision_num
     Calculate the Manders coefficients using Costes auto threshold?:No
     Method for Costes thresholding:Faster
 
-MeasureGranularity:[module_num:14|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
-    Select images to measure:Actin, Brightfield, DNA, ER, GP, Mito, RNA
+MeasureGranularity:[module_num:13|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+    Select images to measure:AGP, Brightfield, DNA, ER, Mito, RNA
     Measure within objects?:Yes
     Select objects to measure:Nuclei, Cytoplasm, Cells
     Subsampling factor for granularity measurements:0.25
@@ -278,11 +255,11 @@ MeasureGranularity:[module_num:14|svn_version:'Unknown'|variable_revision_number
     Radius of structuring element:10
     Range of the granular spectrum:16
 
-MeasureObjectIntensity:[module_num:15|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
-    Select images to measure:Actin, Brightfield, DNA, ER, GP, Mito, RNA
+MeasureObjectIntensity:[module_num:14|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+    Select images to measure:AGP, Brightfield, DNA, ER, Mito, RNA
     Select objects to measure:Nuclei, Cytoplasm, Cells
 
-MeasureObjectNeighbors:[module_num:16|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+MeasureObjectNeighbors:[module_num:15|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select objects to measure:Cells
     Select neighboring objects to measure:Cells
     Method to determine neighbors:Within a specified distance
@@ -295,7 +272,7 @@ MeasureObjectNeighbors:[module_num:16|svn_version:'Unknown'|variable_revision_nu
     Name the output image:PercentTouching
     Select colormap:Default
 
-MeasureObjectNeighbors:[module_num:17|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+MeasureObjectNeighbors:[module_num:16|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select objects to measure:Nuclei
     Select neighboring objects to measure:Nuclei
     Method to determine neighbors:Within a specified distance
@@ -308,7 +285,7 @@ MeasureObjectNeighbors:[module_num:17|svn_version:'Unknown'|variable_revision_nu
     Name the output image:PercentTouching
     Select colormap:Default
 
-MeasureObjectNeighbors:[module_num:18|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+MeasureObjectNeighbors:[module_num:17|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select objects to measure:Cells
     Select neighboring objects to measure:Cells
     Method to determine neighbors:Adjacent
@@ -321,8 +298,8 @@ MeasureObjectNeighbors:[module_num:18|svn_version:'Unknown'|variable_revision_nu
     Name the output image:PercentTouching
     Select colormap:Default
 
-MeasureObjectIntensityDistribution:[module_num:19|svn_version:'Unknown'|variable_revision_number:6|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Select images to measure:Actin, Brightfield, DNA, ER, GP, Mito, RNA
+MeasureObjectIntensityDistribution:[module_num:18|svn_version:'Unknown'|variable_revision_number:6|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Select images to measure:AGP, Brightfield, DNA, ER, Mito, RNA
     Hidden:3
     Hidden:1
     Hidden:0
@@ -341,13 +318,13 @@ MeasureObjectIntensityDistribution:[module_num:19|svn_version:'Unknown'|variable
     Number of bins:4
     Maximum radius:100
 
-MeasureObjectSizeShape:[module_num:20|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+MeasureObjectSizeShape:[module_num:19|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
     Select object sets to measure:Cells, Nuclei, Cytoplasm
     Calculate the Zernike features?:Yes
     Calculate the advanced features?:No
 
-MeasureTexture:[module_num:21|svn_version:'Unknown'|variable_revision_number:7|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
-    Select images to measure:Actin, Brightfield, DNA, ER, GP, Mito, RNA
+MeasureTexture:[module_num:20|svn_version:'Unknown'|variable_revision_number:7|show_window:False|notes:[]|batch_state:array(b'', dtype='|S1')|enabled:True|wants_pause:False]
+    Select images to measure:AGP, Brightfield, DNA, ER, Mito, RNA
     Select objects to measure:Nuclei, Cytoplasm, Cells
     Enter how many gray levels to measure the texture at:256
     Hidden:4
@@ -357,14 +334,14 @@ MeasureTexture:[module_num:21|svn_version:'Unknown'|variable_revision_number:7|s
     Texture scale to measure:10
     Texture scale to measure:20
 
-MeasureImageIntensity:[module_num:22|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:['Measures the ntensity of the whole image (AGP, BFHigh, BFLow, Brightfield, DNA, ER, Mito, RNA) as well as the intensity of the image only in regions without cells (* _BackgroundOnly).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
-    Select images to measure:Actin, Brightfield, DNA, ER, GP, Mito, RNA
+MeasureImageIntensity:[module_num:21|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:['Measures the ntensity of the whole image (AGP, BFHigh, BFLow, Brightfield, DNA, ER, Mito, RNA) as well as the intensity of the image only in regions without cells (* _BackgroundOnly).']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Select images to measure:AGP, Brightfield, DNA, ER, Mito, RNA
     Measure the intensity only from areas enclosed by objects?:No
     Select input object sets:
     Calculate custom percentiles:No
     Specify percentiles to measure:10,90
 
-OverlayOutlines:[module_num:23|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+OverlayOutlines:[module_num:22|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Display outlines on a blank image?:Yes
     Select image on which to display outlines:None
     Name the output image:NucleiOutlines
@@ -374,7 +351,7 @@ OverlayOutlines:[module_num:23|svn_version:'Unknown'|variable_revision_number:4|
     Select outline color:Red
     Select objects to display:Nuclei
 
-OverlayOutlines:[module_num:24|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+OverlayOutlines:[module_num:23|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Display outlines on a blank image?:Yes
     Select image on which to display outlines:None
     Name the output image:CellOutlines
@@ -384,7 +361,7 @@ OverlayOutlines:[module_num:24|svn_version:'Unknown'|variable_revision_number:4|
     Select outline color:Red
     Select objects to display:Cells
 
-SaveImages:[module_num:25|svn_version:'Unknown'|variable_revision_number:16|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+SaveImages:[module_num:24|svn_version:'Unknown'|variable_revision_number:16|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Select the type of image to save:Image
     Select the image to save:NucleiOutlines
     Select method for constructing file names:Single name
@@ -404,7 +381,7 @@ SaveImages:[module_num:25|svn_version:'Unknown'|variable_revision_number:16|show
     How to save the series:T (Time)
     Save with lossless compression?:No
 
-SaveImages:[module_num:26|svn_version:'Unknown'|variable_revision_number:16|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+SaveImages:[module_num:25|svn_version:'Unknown'|variable_revision_number:16|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Select the type of image to save:Image
     Select the image to save:CellOutlines
     Select method for constructing file names:Single name
@@ -424,7 +401,7 @@ SaveImages:[module_num:26|svn_version:'Unknown'|variable_revision_number:16|show
     How to save the series:T (Time)
     Save with lossless compression?:No
 
-ExportToSpreadsheet:[module_num:27|svn_version:'Unknown'|variable_revision_number:13|show_window:False|notes:['']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+ExportToSpreadsheet:[module_num:26|svn_version:'Unknown'|variable_revision_number:13|show_window:False|notes:['']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Select the column delimiter:Comma (",")
     Add image metadata columns to your object data file?:No
     Add image file and folder names to your object data file?:No

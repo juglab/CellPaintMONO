@@ -104,7 +104,7 @@ def cells_features(channels, extra=()):
 # Channels: the ones MicroSplit predicted. The others (brightfield, phase, 647) are
 # the same raw images in both series, so their features are excluded. A list, or a
 # function of the group's analysis pipeline path (cpg0029: each batch stains other
-# channels; the predicted channels of cellprofiler_pipelines/channels.json without "Orig").
+# channels; the predicted channels of examples/cellprofiler_pipelines/channels.json without "Orig").
 CPG0029_CHANNELS = {
     "2023_05_15_Batch1": ["DNA", "ER", "RNA", "AGP", "Mito"],          # standard_cp, mitobrilliant
     "2023_05_17_Batch2": ["DNA", "ER", "RNA", "GP", "Mito", "Actin"],  # phalloidin_400ls
@@ -141,7 +141,7 @@ EXPERIMENTS = {
         well_pairs="same_plate",
         replicate={}),  # no plate maps in Image.csv: replicate step is skipped
     "cpg0039": dict(
-        # batch in the pipeline path: cellprofiler_pipelines/<variant>/cpg0039/<batch>_analysis.cppipe
+        # batch in the pipeline path: examples/cellprofiler_pipelines/<variant>/cpg0039/<batch>_analysis.cppipe
         group=lambda parts, pipe: next(name for batch, name in (("2021_10_08_AgNPViability", "AgNP"),
                                                                 ("2022_06_07_DILI", "DILI")) if batch in pipe),
         channels=["CorrGFP", "CorrPI"],

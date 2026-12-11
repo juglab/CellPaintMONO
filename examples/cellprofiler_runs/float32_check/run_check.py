@@ -6,9 +6,9 @@
 Per case (one plate folder of the posterior mmse predictions), three series run through
 the real runner (run_step.sh illum, analysis, merge) with a small plan of three units:
 
-  A  original uint16 images                     -> cellprofiler_pipelines/biological_channels/
-  B  float32 copies of the same pixel values    -> cellprofiler_pipelines/float32/
-  C  MicroSplit mmse predictions (float32)      -> cellprofiler_pipelines/float32/
+  A  original uint16 images                     -> examples/cellprofiler_pipelines/biological_channels/
+  B  float32 copies of the same pixel values    -> examples/cellprofiler_pipelines/float32/
+  C  MicroSplit mmse predictions (float32)      -> examples/cellprofiler_pipelines/float32/
 
 A and B must agree (B tests the rescaling only); C vs A shows that predictions land on the
 original intensity scale. Raw channels (cpg0029 brightfield) are the same real image in

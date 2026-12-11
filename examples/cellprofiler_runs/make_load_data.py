@@ -9,7 +9,7 @@ illumination functions and are dropped: every series computes its own (DECISIONS
     analysis: all rows (or the first --rows) + Illum columns for every <plate>_Illum<name>.npy
               found in --illum_dir                    -> input of the analysis pipeline
 
---keep lists the image columns the pipelines use (cellprofiler_pipelines/channels.json);
+--keep lists the image columns the pipelines use (examples/cellprofiler_pipelines/channels.json);
 the others (channels MicroSplit did not unmix) are left out, because LoadData loads every
 image column it is given. --float32 lists the float32 predicted channels: they are named
 <name>Float32 (after --rename), the input of the float32/ pipelines' ImageMath rescaling.

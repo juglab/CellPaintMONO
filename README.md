@@ -135,7 +135,7 @@ The notebooks analysing these runs are in [examples/](examples/README.md).
 All datasets are available from the Cell Painting Gallery
 ([Weisbart et al., 2024](https://www.nature.com/articles/s41592-024-02399-z)). The
 pipelines, and the channels kept for each dataset, are described in
-[cellprofiler_pipelines/README.md](cellprofiler_pipelines/README.md).
+[examples/cellprofiler_pipelines/README.md](examples/cellprofiler_pipelines/README.md).
 
 ## Repository structure
 
@@ -147,11 +147,11 @@ cellpaintmono/
   fidelity/                  Feature fidelity analysis
   workflow/                  Export merging and comparison used by the workflow
   microsplit/                Interface to the MicroSplit scripts
-cellprofiler_pipelines/      CellProfiler pipelines per dataset
+cellprofiler_pipelines/      Default CellProfiler pipelines of the workflow
 configs/                     Example configuration for the fidelity analysis
 containers/                  CellProfiler + RunCellpose container definition
 scripts/                     MicroSplit, fidelity and Slurm scripts
-examples/                    Runs, analyses and notebooks of our four datasets
+examples/                    Pipelines, runs, analyses and notebooks of our four datasets
 docs/                        Workflow documentation and schematic
 tests/                       pytest and nf-test suites
 ```
