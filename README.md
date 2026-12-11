@@ -121,6 +121,7 @@ The steps, outputs and methods are described in
 Each dataset was published with its own CellProfiler pipelines and version.
 `examples/cellprofiler_runs/` runs these pipelines on the original and predicted
 images with Slurm arrays; see its [README](examples/cellprofiler_runs/README.md).
+The notebooks analysing these runs are in [examples/](examples/README.md).
 
 ## Datasets
 
@@ -150,6 +151,7 @@ cellprofiler_pipelines/      CellProfiler pipelines per dataset
 configs/                     Example configuration for the fidelity analysis
 containers/                  CellProfiler + RunCellpose container definition
 scripts/                     MicroSplit, fidelity and Slurm scripts
+examples/                    Runs, analyses and notebooks of our four datasets
 docs/                        Workflow documentation and schematic
 tests/                       pytest and nf-test suites
 ```
