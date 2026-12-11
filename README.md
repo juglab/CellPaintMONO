@@ -29,7 +29,15 @@ The repository contains:
 4. **Feature fidelity.** The MicroSplit series (test) is compared with the original
    series (reference). Every distance is reported against a shuffle noise floor and
    the difference between two wells of the reference data.
-5. **Reference comparison (optional).** The headless exports are compared with existing
+5. **Posterior uncertainty.** Besides its best single guess (mmse), MicroSplit can draw
+   several possible unmixed images per field (posterior samples). Each sample goes
+   through steps 3 and 4 like the mmse prediction. This step follows each original cell
+   into the mmse and sample runs, through the cell matches of step 4, and asks for every
+   feature how far the predictions are from the original, how much the samples disagree,
+   and whether they disagree where the prediction is wrong
+   (`cellpaintmono.fidelity.posterior`). Like step 2, it runs outside the Nextflow
+   workflow; our runs are in [examples/](examples/README.md).
+6. **Reference comparison (optional).** The headless exports are compared with existing
    exports of the same images, for example from the CellProfiler GUI, to confirm that
    the workflow reproduces them.
 

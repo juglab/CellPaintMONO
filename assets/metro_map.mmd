@@ -3,15 +3,18 @@
 %%metro file: gui_in | CSV | Reference exports
 %%metro files: fid_out | CSV | Tables & figures
 %%metro file: cmp_out | JSON | Comparison
+%%metro files: post_out | CSV | Per-feature tables
 %%metro off_track: gui_in
 %%metro line: original | Original images (reference) | #24B064
-%%metro line: microsplit | MicroSplit predictions (test) | #3B82C4
+%%metro line: microsplit | MicroSplit mmse prediction (test) | #3B82C4
+%%metro line: posterior | MicroSplit posterior samples (test) | #8E5BC4
 %%metro line: gui | Reference export check (optional) | #E8A33D | dashed
 %%metro legend: bl
 %%metro grid: acquisition | 0,0
 %%metro grid: prediction | 1,1
 %%metro grid: cellprofiler | 2,0
 %%metro grid: fidelity | 3,0
+%%metro grid: posterior | 4,0
 %%metro grid: comparison | 3,1
 
 graph LR
@@ -24,7 +27,7 @@ graph LR
         %%metro number: 2
         combine[Combine channels]
         predict[MicroSplit unmixing]
-        combine -->|microsplit| predict
+        combine -->|microsplit,posterior| predict
     end
 
     subgraph cellprofiler [CellProfiler feature extraction]
@@ -33,9 +36,9 @@ graph LR
         illum[Illumination correction]
         analysis[Segmentation & measurement]
         merge[Merge exports]
-        sheet_in -->|original,microsplit,gui| illum
-        illum -->|original,microsplit,gui| analysis
-        analysis -->|original,microsplit,gui| merge
+        sheet_in -->|original,microsplit,posterior,gui| illum
+        illum -->|original,microsplit,posterior,gui| analysis
+        analysis -->|original,microsplit,posterior,gui| merge
     end
 
     subgraph fidelity [Feature fidelity]
@@ -48,17 +51,28 @@ graph LR
         replicates[Replicates]
         summary[Summary]
         fid_out[ ]
-        segmentation -->|original,microsplit| agreement
-        agreement -->|original,microsplit| distances
-        distances -->|original,microsplit| profiles
-        profiles -->|original,microsplit| spread
-        spread -->|original,microsplit| replicates
-        replicates -->|original,microsplit| summary
-        summary -->|original,microsplit| fid_out
+        segmentation -->|original,microsplit,posterior| agreement
+        agreement -->|original,microsplit,posterior| distances
+        distances -->|original,microsplit,posterior| profiles
+        profiles -->|original,microsplit,posterior| spread
+        spread -->|original,microsplit,posterior| replicates
+        replicates -->|original,microsplit,posterior| summary
+        summary -->|original,microsplit,posterior| fid_out
+    end
+
+    subgraph posterior [Posterior uncertainty]
+        %%metro number: 5
+        link[Link cells across runs]
+        spread_err[Error & sample spread]
+        calibration[Calibration]
+        post_out[ ]
+        link -->|original,microsplit,posterior| spread_err
+        spread_err -->|original,microsplit,posterior| calibration
+        calibration -->|original,microsplit,posterior| post_out
     end
 
     subgraph comparison [Reference comparison]
-        %%metro number: 5
+        %%metro number: 6
         gui_in[ ]
         compare[Compare exports]
         cmp_out[ ]
@@ -67,7 +81,8 @@ graph LR
     end
 
     tiff_in -->|original,gui| sheet_in
-    tiff_in -->|microsplit| combine
-    predict -->|microsplit| sheet_in
-    merge -->|original,microsplit| segmentation
+    tiff_in -->|microsplit,posterior| combine
+    predict -->|microsplit,posterior| sheet_in
+    merge -->|original,microsplit,posterior| segmentation
     merge -->|gui| compare
+    summary -->|original,microsplit,posterior| link
