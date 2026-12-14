@@ -45,10 +45,12 @@ The repository contains:
    normalised and reduced by feature selection with
    [pycytominer](https://github.com/cytomining/pycytominer). Each paper runs with its
    own pycytominer version and settings (`configs/profiling/`, `containers/`).
-8. **Figure reproduction.** The authors' notebooks redraw each paper's figures three
-   ways: from the published profiles of the full plates, from the original images of
-   our subset, and from the MicroSplit prediction of the same subset. Like steps 2 and
-   5, this runs outside the Nextflow workflow; the notebooks are in
+8. **Experiment notebooks.** The authors' notebooks for each paper run on the profiles
+   of the original and MicroSplit series. *Reproducibility*: each figure is redrawn from
+   the published profiles of the full plates, from the original images of our subset and
+   from the MicroSplit prediction of the same subset. *Comparison analysis*: the
+   conclusions of the paper are compared between the original and MicroSplit series.
+   Like steps 2 and 5, this runs outside the Nextflow workflow; the notebooks are in
    [examples/](examples/README.md).
 
 The schematic follows the nf-core
@@ -57,7 +59,7 @@ It is rendered with [nf-metro](https://github.com/seqeralabs/nf-metro) from
 `assets/metro_map.mmd`:
 
 ```bash
-uvx --from 'nf-metro[font]>=3.0.0' nf-metro render assets/metro_map.mmd --embed-font -o docs/images/metro_map.svg
+uvx --from 'nf-metro[font]>=3.0.0' nf-metro render assets/metro_map.mmd --embed-font --no-dark-mode-css -o docs/images/metro_map.svg
 ```
 
 ## Background

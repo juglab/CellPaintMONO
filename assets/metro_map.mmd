@@ -1,17 +1,18 @@
 %%metro title: CellPaintMONO
+%%metro theme: seqera
+%%metro mode: light
+%%metro directional: true
+%%metro permissive: true
 %%metro file: tiff_in | TIFF | Cell Painting images
 %%metro file: gui_in | CSV | Reference exports
 %%metro files: fid_out | CSV | Tables & figures
 %%metro file: cmp_out | JSON | Comparison
 %%metro files: post_out | CSV | Per-feature tables
-%%metro file: pub_in | CSV | Published profiles
-%%metro files: fig_out | PNG | Paper figures
+%%metro files: fig_out | PNG | Figures
 %%metro off_track: gui_in
-%%metro off_track: pub_in
 %%metro line: original | Original images (reference) | #24B064
 %%metro line: microsplit | MicroSplit mmse prediction (test) | #3B82C4
 %%metro line: posterior | MicroSplit posterior samples (test) | #8E5BC4
-%%metro line: published | Published profiles (full plates) | #D1495B
 %%metro line: gui | Reference export check (optional) | #E8A33D | dashed
 %%metro legend: bl
 %%metro grid: acquisition | 0,0
@@ -19,9 +20,9 @@
 %%metro grid: cellprofiler | 2,0
 %%metro grid: fidelity | 3,0
 %%metro grid: posterior | 4,0
-%%metro grid: comparison | 3,1
-%%metro grid: profiling | 3,2
-%%metro grid: figures | 4,2
+%%metro grid: comparison | 2,1
+%%metro grid: profiling | 3,1
+%%metro grid: figures | 4,1
 
 graph LR
     subgraph acquisition [Image acquisition]
@@ -99,13 +100,13 @@ graph LR
         normalize -->|original,microsplit| select
     end
 
-    subgraph figures [Figure reproduction]
+    subgraph figures [Experiment notebooks]
         %%metro number: 8
-        pub_in[ ]
-        notebooks[Paper notebooks]
+        reproduce[Reproducibility]
+        analysis_cmp[Comparison analysis]
         fig_out[ ]
-        pub_in -->|published| notebooks
-        notebooks -->|original,microsplit,published| fig_out
+        reproduce -->|original,microsplit| analysis_cmp
+        analysis_cmp -->|original,microsplit| fig_out
     end
 
     tiff_in -->|original,gui| sheet_in
@@ -115,4 +116,4 @@ graph LR
     merge -->|gui| compare
     summary -->|original,microsplit,posterior| link
     merge -->|original,microsplit| ingest
-    select -->|original,microsplit| notebooks
+    select -->|original,microsplit| reproduce
