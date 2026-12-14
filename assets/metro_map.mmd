@@ -4,10 +4,14 @@
 %%metro files: fid_out | CSV | Tables & figures
 %%metro file: cmp_out | JSON | Comparison
 %%metro files: post_out | CSV | Per-feature tables
+%%metro file: pub_in | CSV | Published profiles
+%%metro files: fig_out | PNG | Paper figures
 %%metro off_track: gui_in
+%%metro off_track: pub_in
 %%metro line: original | Original images (reference) | #24B064
 %%metro line: microsplit | MicroSplit mmse prediction (test) | #3B82C4
 %%metro line: posterior | MicroSplit posterior samples (test) | #8E5BC4
+%%metro line: published | Published profiles (full plates) | #D1495B
 %%metro line: gui | Reference export check (optional) | #E8A33D | dashed
 %%metro legend: bl
 %%metro grid: acquisition | 0,0
@@ -16,6 +20,8 @@
 %%metro grid: fidelity | 3,0
 %%metro grid: posterior | 4,0
 %%metro grid: comparison | 3,1
+%%metro grid: profiling | 3,2
+%%metro grid: figures | 4,2
 
 graph LR
     subgraph acquisition [Image acquisition]
@@ -80,9 +86,33 @@ graph LR
         compare -->|gui| cmp_out
     end
 
+    subgraph profiling [Profiling]
+        %%metro number: 7
+        ingest[Collect into SQLite]
+        aggregate[Aggregate wells]
+        annotate[Annotate]
+        normalize[Normalize]
+        select[Feature selection]
+        ingest -->|original,microsplit| aggregate
+        aggregate -->|original,microsplit| annotate
+        annotate -->|original,microsplit| normalize
+        normalize -->|original,microsplit| select
+    end
+
+    subgraph figures [Figure reproduction]
+        %%metro number: 8
+        pub_in[ ]
+        notebooks[Paper notebooks]
+        fig_out[ ]
+        pub_in -->|published| notebooks
+        notebooks -->|original,microsplit,published| fig_out
+    end
+
     tiff_in -->|original,gui| sheet_in
     tiff_in -->|microsplit,posterior| combine
     predict -->|microsplit,posterior| sheet_in
     merge -->|original,microsplit,posterior| segmentation
     merge -->|gui| compare
     summary -->|original,microsplit,posterior| link
+    merge -->|original,microsplit| ingest
+    select -->|original,microsplit| notebooks
