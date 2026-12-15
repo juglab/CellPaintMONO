@@ -1,0 +1,33 @@
+name: pycytominer_normalize
+description: Normalise one plate (recipe pipeline_normalize), section normalize or normalize_negcon
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Plate meta map
+  - profiles:
+      type: file
+      description: <plate>_augmented.csv.gz
+  - config:
+      type: file
+      description: Recipe-style YAML
+  - section:
+      type: string
+      description: Config section name
+output:
+  - profiles:
+      type: file
+      description: <plate>_normalized[_suffix].csv.gz
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

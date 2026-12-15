@@ -12,25 +12,9 @@ def spread_ratios(
     channels: list[str],
     statistics: tuple[str, ...] = ("MeanIntensity", "StdIntensity"),
 ) -> pd.DataFrame:
-    """SD across matched objects, test divided by reference, per channel.
+    """Per channel: SD across matched objects, test / reference, for each intensity statistic.
 
-    Parameters
-    ----------
-    reference : pandas.DataFrame
-        Reference values of matched objects, `Intensity_*` columns.
-    test : pandas.DataFrame
-        Test values of the same objects in the same row order.
-    channels : list of str
-        Channels to report.
-    statistics : tuple of str
-        Intensity statistics, e.g. `MeanIntensity` (mean intensity) and
-        `StdIntensity` (within-object spread).
-
-    Returns
-    -------
-    pandas.DataFrame
-        Per channel: one `sd_ratio_<statistic>` column per statistic and
-        `median_shift` = median test / median reference - 1 of the mean intensity.
+    Also `median_shift` = median test / median reference - 1 of the mean intensity.
     """
     rows = []
     for ch in channels:

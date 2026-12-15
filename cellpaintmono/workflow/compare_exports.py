@@ -7,9 +7,8 @@ Usage:
     python -m cellpaintmono.workflow.compare_exports tables \\
         --test fidelity/tables --reference gui_fidelity/tables --output comparison
 
-Values agree when `|test - reference| <= atol + rtol * |reference|`, with NaN
-equal to NaN. Orientation columns are axis angles in degrees, so their difference is
-taken modulo 180 (an axis at -90 degrees equals one at 90 degrees).
+Values agree when `|test - reference| <= atol + rtol * |reference|` (NaN equals NaN);
+Orientation columns are compared modulo 180 degrees.
 """
 
 from __future__ import annotations
@@ -32,21 +31,7 @@ CENTROID = ["Location_Center_X", "Location_Center_Y"]
 
 
 def is_compared(column: str) -> bool:
-    """Whether a column is a measurement to compare.
-
-    Run bookkeeping (timings, file locations, grouping, image numbers) differs
-    between runs of the same pipeline and is skipped.
-
-    Parameters
-    ----------
-    column : str
-        Column name.
-
-    Returns
-    -------
-    bool
-        True for columns compared between runs.
-    """
+    """Whether a column is a measurement to compare rather than run bookkeeping."""
     return column not in IGNORED_COLUMNS and not column.startswith(IGNORED_PREFIXES)
 
 
@@ -57,23 +42,7 @@ def column_differences(
     rtol: float,
     atol: float,
 ) -> pd.DataFrame:
-    """Compare row-aligned tables column by column.
-
-    Parameters
-    ----------
-    test, reference : pandas.DataFrame
-        Tables with the same row order.
-    table : str
-        Table name written to the output.
-    rtol, atol : float
-        Relative and absolute tolerance.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per shared column: `max_abs_diff`, `max_rel_diff`,
-        `n_outside_tolerance` and `within_tolerance`.
-    """
+    """Per shared column of two row-aligned tables: max differences and count outside tolerance."""
     rows = []
     for column in [c for c in reference.columns if c in test.columns]:
         if not is_compared(column):
@@ -117,23 +86,8 @@ def compare_exports(
 ) -> tuple[dict, pd.DataFrame]:
     """Compare two exports of the same pipeline on the same fields of view.
 
-    Images are matched on `image_keys`. Objects are matched on `ObjectNumber`
-    within images whose object counts agree; the largest centroid offset of the
-    matched objects is reported to confirm the pairing.
-
-    Parameters
-    ----------
-    test, reference : Export
-        Exports to compare.
-    rtol, atol : float
-        Relative and absolute tolerance for numeric values.
-    image_keys : list of str
-        Image table columns that identify a field of view.
-
-    Returns
-    -------
-    tuple of (dict, pandas.DataFrame)
-        Summary (coverage, counts, columns, result) and per-column differences.
+    Images are matched on `image_keys`, objects on `ObjectNumber` within images with equal counts.
+    Returns a summary dict and per-column differences.
     """
     test_ids = _image_ids(test.image, image_keys)
     reference_ids = _image_ids(reference.image, image_keys)
@@ -208,20 +162,7 @@ def compare_exports(
 def compare_arrays(
     test_files: list[Path], reference_files: list[Path], rtol: float, atol: float
 ) -> pd.DataFrame:
-    """Compare `.npy` files that share a file name, such as illumination functions.
-
-    Parameters
-    ----------
-    test_files, reference_files : list of pathlib.Path
-        Files to pair by name.
-    rtol, atol : float
-        Relative and absolute tolerance.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per file name present in either list.
-    """
+    """Compare `.npy` files paired by file name, such as illumination functions."""
     test_by_name = {p.name: p for p in test_files}
     reference_by_name = {p.name: p for p in reference_files}
     rows = []
@@ -249,20 +190,7 @@ def compare_arrays(
 def compare_table_dirs(
     test_dir: Path, reference_dir: Path, rtol: float, atol: float
 ) -> tuple[dict, pd.DataFrame]:
-    """Compare CSV tables with the same names in two folders, row by row.
-
-    Parameters
-    ----------
-    test_dir, reference_dir : pathlib.Path
-        Folders of CSV tables.
-    rtol, atol : float
-        Relative and absolute tolerance.
-
-    Returns
-    -------
-    tuple of (dict, pandas.DataFrame)
-        Summary per table and per-column differences.
-    """
+    """Compare same-named CSV tables of two folders row by row; returns a summary and per-column differences."""
     names = sorted(
         {p.name for p in test_dir.glob("*.csv")}
         | {p.name for p in reference_dir.glob("*.csv")}

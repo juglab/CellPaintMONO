@@ -130,15 +130,7 @@ STEPS: dict[str, tuple[Callable, Callable]] = {
 
 
 def run_summary(config: FidelityConfig) -> None:
-    """Summarise agreement and distortion per feature group.
-
-    Reads the tables written by the agreement and distances steps.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    """
+    """Write `feature_group_summary` from the agreement and distances tables."""
     agreement = pd.read_csv(config.table_dir / "agreement_per_feature.csv")
     distortion = pd.read_csv(config.table_dir / "distortion_per_feature.csv")
     summary = group_summary(agreement, distortion, config.feature_groups)
@@ -149,16 +141,7 @@ DONE = "DONE"  # in output_dir: every step finished
 
 
 def run_steps(config: FidelityConfig, steps: list[str]) -> None:
-    """Run analysis steps and write their tables and figures.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    steps : list of str
-        Step names: keys of `STEPS`, and `summary`, which needs the tables of
-        `agreement` and `distances`.
-    """
+    """Run analysis steps (keys of `STEPS`, or `summary`) and write their tables and figures."""
     analysis = [s for s in steps if s != "summary"]
     if analysis:
         logger.info("Loading %s and %s", config.reference_dir, config.test_dir)
@@ -178,19 +161,7 @@ def run_steps(config: FidelityConfig, steps: list[str]) -> None:
 
 
 def draw_figures(config: FidelityConfig, steps: list[str]) -> None:
-    """Draw the figures of finished steps from their saved tables.
-
-    Nothing is recomputed (no shuffles, no distances): the tables are read from
-    `<output_dir>/tables/`, and the runs are loaded only for the few raw values
-    some figures show.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    steps : list of str
-        Step names (keys of `STEPS`); `summary` has no figure and is ignored.
-    """
+    """Redraw the figures of finished steps from their saved tables; nothing is recomputed."""
     steps = [s for s in steps if s != "summary"]
     if not steps:
         return
@@ -229,16 +200,9 @@ def _config(args: argparse.Namespace) -> FidelityConfig:
 
 
 def main(steps: list[str] | None = None) -> None:
-    """Parse arguments and run one step, or all steps.
+    """Parse arguments and run `steps`, or every step if None.
 
-    With all steps, a `DONE` file is written to the output folder at the end,
-    and a finished output folder is skipped unless `--force` is given.
-    `--figures_only` redraws the figures from the saved tables.
-
-    Parameters
-    ----------
-    steps : list of str or None
-        Steps run by the calling script; all steps if None.
+    Running every step writes `DONE` and skips a finished folder unless `--force`.
     """
     parser = _parser(__doc__)
     parser.add_argument(
@@ -266,10 +230,7 @@ def main(steps: list[str] | None = None) -> None:
 
 
 def yardstick_main() -> None:
-    """Compute one part of the yardstick of a configuration.
-
-    The part number comes from `--part` or from `SLURM_ARRAY_TASK_ID`.
-    """
+    """Compute one part of the yardstick (`--part` or `SLURM_ARRAY_TASK_ID`)."""
     import os
 
     from . import yardstick

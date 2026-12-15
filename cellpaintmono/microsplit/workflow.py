@@ -1,7 +1,4 @@
-"""
-Interface for running MicroSplit operations without direct dependency.
-Generates configs and calls standalone scripts in separate environment.
-"""
+"""Write MicroSplit configs and run the standalone scripts in the separate MicroSplit conda environment."""
 
 import pandas as pd
 from pathlib import Path
@@ -17,27 +14,7 @@ def create_combine_config(
     channels: List[str] = ["DNA", "RNA", "ER", "AGP", "Mito"],
     normalize: bool = True,
 ) -> Path:
-    """
-    Generate configuration for channel combination.
-
-    Parameters
-    ----------
-    sample_id : str
-        Unique identifier for the sample
-    input_dir : Path
-        Directory containing channel subdirectories with TIFF files
-    output_dir : Path
-        Directory for combined images and metadata
-    channels : list
-        Channel names to combine
-    normalize : bool
-        Whether to normalize channels before combining
-
-    Returns
-    -------
-    Path
-        Path to generated config file
-    """
+    """Write `configs/<sample_id>_combine.yaml` for channel combination and return its path."""
     config = {
         "sample_id": sample_id,
         "input_dir": str(input_dir),
@@ -64,29 +41,7 @@ def create_predict_config(
     target_channels: List[str] = ["DNA", "RNA", "ER", "AGP", "Mito"],
     num_samples: int = 10,
 ) -> Path:
-    """
-    Generate configuration for MicroSplit prediction.
-
-    Parameters
-    ----------
-    sample_id : str
-        Unique identifier for the sample
-    input_dir : Path
-        Directory containing combined images
-    output_dir : Path
-        Directory for predicted channels
-    model_checkpoint : Path
-        Path to trained MicroSplit model
-    target_channels : list
-        Names of channels to predict
-    num_samples : int
-        Number of MMSE samples for prediction
-
-    Returns
-    -------
-    Path
-        Path to generated config file
-    """
+    """Write `configs/<sample_id>_predict.yaml` for MicroSplit prediction and return its path."""
     config = {
         "sample_id": sample_id,
         "input_dir": str(input_dir),
@@ -109,23 +64,7 @@ def create_predict_config(
 def run_combine(
     config_path: Path, env_name: str = "microsplit", verbose: bool = True
 ) -> bool:
-    """
-    Execute channel combination in MicroSplit environment.
-
-    Parameters
-    ----------
-    config_path : Path
-        Path to combination config file
-    env_name : str
-        Name of conda environment with MicroSplit installed
-    verbose : bool
-        Print stdout/stderr
-
-    Returns
-    -------
-    bool
-        True if successful, False otherwise
-    """
+    """Run `scripts/run_microsplit_combine.py` in conda env `env_name`; True on success."""
     cmd = [
         "conda",
         "run",
@@ -152,23 +91,7 @@ def run_combine(
 def run_predict(
     config_path: Path, env_name: str = "microsplit", verbose: bool = True
 ) -> bool:
-    """
-    Execute MicroSplit prediction in separate environment.
-
-    Parameters
-    ----------
-    config_path : Path
-        Path to prediction config file
-    env_name : str
-        Name of conda environment with MicroSplit installed
-    verbose : bool
-        Print stdout/stderr
-
-    Returns
-    -------
-    bool
-        True if successful, False otherwise
-    """
+    """Run `scripts/run_microsplit_predict.py` in conda env `env_name`; True on success."""
     cmd = [
         "conda",
         "run",
@@ -201,37 +124,12 @@ def batch_process_samples(
     combine_only: bool = False,
     env_name: str = "microsplit",
 ) -> pd.DataFrame:
-    """
-    Process multiple samples through MicroSplit pipeline.
-
-    Parameters
-    ----------
-    samples_df : pd.DataFrame
-        DataFrame with 'Sample_ID' column
-    input_dir : Path
-        Directory with original channel images
-    output_dir : Path
-        Directory for outputs
-    model_checkpoint : Path, optional
-        Path to trained model (required if combine_only=False)
-    channels : list
-        Channel names
-    combine_only : bool
-        If True, only combine channels without prediction
-    env_name : str
-        Name of conda environment
-
-    Returns
-    -------
-    pd.DataFrame
-        Results with status for each sample
-    """
+    """Combine (and, with a checkpoint and not `combine_only`, predict) each `Sample_ID`; returns a status table."""
     results = []
 
     for _, row in samples_df.iterrows():
         sample_id = row["Sample_ID"]
 
-        # Combine channels
         combine_config = create_combine_config(
             sample_id=sample_id,
             input_dir=input_dir,
@@ -243,7 +141,6 @@ def batch_process_samples(
 
         predict_success = None
         if not combine_only and model_checkpoint is not None:
-            # Predict channels
             predict_config = create_predict_config(
                 sample_id=sample_id,
                 input_dir=output_dir / "combined",

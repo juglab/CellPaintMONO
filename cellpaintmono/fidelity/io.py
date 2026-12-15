@@ -15,19 +15,7 @@ TEXT_PREFIXES = ("MD5Digest_", "FileName_", "PathName_", "URL_")
 def read_cellprofiler_csv(path: str | Path) -> pd.DataFrame:
     """Read a CellProfiler CSV export with its text columns kept as strings.
 
-    Image checksums such as `5343e63562953678d5ee...` look like numbers with a huge
-    exponent; pandas 2.3 crashes (segmentation fault) when it tries to parse them
-    as floats, so these columns are never type-inferred.
-
-    Parameters
-    ----------
-    path : str or pathlib.Path
-        CSV file written by ExportToSpreadsheet.
-
-    Returns
-    -------
-    pandas.DataFrame
-        The table.
+    Checksum columns look like floats with huge exponents and crash pandas 2.3 when parsed.
     """
     header = pd.read_csv(path, nrows=0).columns
     text = {column: str for column in header if column.startswith(TEXT_PREFIXES)}
@@ -36,35 +24,14 @@ def read_cellprofiler_csv(path: str | Path) -> pd.DataFrame:
 
 @dataclass
 class CellProfilerRun:
-    """One CellProfiler run: the image table and one table per compartment.
-
-    Attributes
-    ----------
-    image : pandas.DataFrame
-        `Image.csv` with added `image_id` and `well_id` columns.
-    objects : dict of str to pandas.DataFrame
-        Per-object tables with added `image_id` and `well_id` columns.
-    """
+    """One CellProfiler run: `Image.csv` and one table per compartment, each with `image_id` and `well_id`."""
 
     image: pd.DataFrame
     objects: dict[str, pd.DataFrame]
 
 
 def make_id(df: pd.DataFrame, keys: list[str]) -> pd.Series:
-    """Join key columns into one string id.
-
-    Parameters
-    ----------
-    df : pandas.DataFrame
-        Table holding the key columns.
-    keys : list of str
-        Columns to join, in order.
-
-    Returns
-    -------
-    pandas.Series
-        Ids of the form `value1_value2_...`.
-    """
+    """Join key columns into ids of the form `value1_value2_...`."""
     return df[keys].astype(str).agg("_".join, axis=1)
 
 
@@ -74,29 +41,7 @@ def load_run(
     image_keys: list[str],
     well_keys: list[str],
 ) -> CellProfilerRun:
-    """Load a CellProfiler run exported with ExportToSpreadsheet.
-
-    Parameters
-    ----------
-    folder : str or pathlib.Path
-        Folder with `Image.csv` and `<compartment>.csv` files.
-    compartments : list of str
-        Compartments to load.
-    image_keys : list of str
-        `Image.csv` columns identifying a field of view.
-    well_keys : list of str
-        `Image.csv` columns identifying a well.
-
-    Returns
-    -------
-    CellProfilerRun
-        The loaded run.
-
-    Raises
-    ------
-    ValueError
-        If image ids are not unique within the run.
-    """
+    """Load `Image.csv` and `<compartment>.csv` from a folder; raises ValueError if image ids are not unique."""
     folder = Path(folder)
     image = read_cellprofiler_csv(folder / "Image.csv")
     image[IMAGE_ID] = make_id(image, image_keys)
@@ -115,25 +60,7 @@ def load_run(
 
 
 def common_images(reference: CellProfilerRun, test: CellProfilerRun) -> list[str]:
-    """Image ids present in both runs, in reference order.
-
-    Parameters
-    ----------
-    reference : CellProfilerRun
-        Reference run.
-    test : CellProfilerRun
-        Test run.
-
-    Returns
-    -------
-    list of str
-        Shared image ids.
-
-    Raises
-    ------
-    ValueError
-        If the runs share no image.
-    """
+    """Image ids present in both runs, in reference order; raises ValueError if there are none."""
     shared = set(test.image[IMAGE_ID])
     ids = [i for i in reference.image[IMAGE_ID] if i in shared]
     if not ids:
@@ -142,20 +69,7 @@ def common_images(reference: CellProfilerRun, test: CellProfilerRun) -> list[str
 
 
 def restrict_to_images(run: CellProfilerRun, image_ids: list[str]) -> CellProfilerRun:
-    """Keep only the given images in a run.
-
-    Parameters
-    ----------
-    run : CellProfilerRun
-        Run to filter.
-    image_ids : list of str
-        Image ids to keep.
-
-    Returns
-    -------
-    CellProfilerRun
-        Filtered copy; the image table follows the order of `image_ids`.
-    """
+    """Copy of a run with only the given images, image table in the order of `image_ids`."""
     image = run.image.set_index(IMAGE_ID).loc[image_ids].reset_index()
     objects = {
         comp: df[df[IMAGE_ID].isin(image_ids)].reset_index(drop=True)
@@ -165,21 +79,7 @@ def restrict_to_images(run: CellProfilerRun, image_ids: list[str]) -> CellProfil
 
 
 def well_labels(image: pd.DataFrame, well_column: str = "Metadata_Well") -> dict:
-    """Short display labels for wells.
-
-    Parameters
-    ----------
-    image : pandas.DataFrame
-        Image table with a `well_id` column.
-    well_column : str
-        Column with the plate position of the well.
-
-    Returns
-    -------
-    dict
-        Well id to label. The plate position alone when it is unique across
-        plates, the full well id otherwise.
-    """
+    """Well id to display label: the plate position if unique across plates, else the full well id."""
     wells = image.drop_duplicates(WELL_ID)
     if well_column in wells and wells[well_column].is_unique:
         return dict(zip(wells[WELL_ID], wells[well_column].astype(str), strict=True))

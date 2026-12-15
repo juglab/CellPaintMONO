@@ -1,0 +1,42 @@
+# cpg0039 (Garcia-Fossa 2025), DILI plates. The authors published no recipe config: their profiles
+# were made in notebooks (scripts_notebooks_fossa @ ed1ae52, profiles/cellprofiler/):
+#   1_Samples_retrieval.ipynb   SingleCells(<plate>.sqlite).merge_single_cells()  (cells, cytoplasm, nuclei)
+#   2_AggAnnNormFeat.ipynb      cell 14 aggregate median per Plate/Well; cell 20 annotate per plate with
+#                               the platemap (join well_position = Metadata_Well); cell 24 normalize per
+#                               plate, mad_robustize, epsilon 0, samples control_type == 'negcon'
+# This config does those steps. Feature selection (cell 28) runs after the figure wells are chosen
+# and the plates joined, as the authors did for the Fig 4 file, so it is not part of this step:
+# examples/cpg0039/profiling/prepare_figure_inputs.py (with pyComBat by plate).
+# Checked: the published 2022_06_07_DILI_normalized_negcon.csv is made this way (per-well MEDIAN;
+# the backend <plate>.csv per-well means do not reproduce it).
+pipeline: analysis
+output_dir: profiles
+platemap_well_column: Metadata_well_position
+compartments: [cells, cytoplasm, nuclei]
+aggregate:
+  perform: true
+  plate_column: Metadata_Plate
+  well_column: Metadata_Well
+  method: median
+  fields: all
+  image_feature_categories: null
+annotate:
+  perform: true
+  well_column: Metadata_Well
+  external:
+    perform: false
+normalize:
+  perform: false
+normalize_negcon:
+  perform: true
+  method: mad_robustize
+  features: infer
+  mad_robustize_fudge_factor: 0
+  image_features: false
+feature_select:
+  perform: false
+feature_select_negcon:
+  perform: false
+options:
+  compression: gzip   # the pipeline's file names are .csv.gz; no float_format (full precision)
+  samples: all

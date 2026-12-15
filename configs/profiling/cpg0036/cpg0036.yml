@@ -1,0 +1,42 @@
+# cpg0036 (EU-OPENSCREEN bioactives, Wolff et al. 2025). The authors published no profiling config
+# and no code for the step before their notebooks. Their notebooks start from per-well files
+# (Zenodo aggregated_data/<SITE>_<line>/*_CP_Profiles_Aggregated.csv), which the Methods (p. e4)
+# describe as: cells with missing/infinite values dropped, HBOS outlier filter fitted on all cells
+# of the plate (pyod 1.0.9: 10 bins, alpha 0.1, tol 0.5, contamination 0.1), per-well median,
+# Metadata_Object_Count = number of cells. This config does that (source level 3: Methods text,
+# no code; cannot be checked against per-cell data, which were not deposited).
+# Annotation, normalisation and feature selection are done by the authors' notebooks
+# (Analysis_<SITE>/1_Collect, 2_Normalization, 3_Feature-Selection_Filters), so they are off here;
+# examples/cpg0036/profiling/export_aggregated.py writes our profiles in the authors' file layout.
+pipeline: analysis
+output_dir: profiles
+compartments: [cells, cytoplasm, nuclei]
+aggregate:
+  perform: true
+  plate_column: Metadata_Plate
+  well_column: Metadata_Well
+  method: median
+  fields: all
+  image_feature_categories: null
+  cell_filter:
+    method: hbos
+    n_bins: 10
+    alpha: 0.1
+    tol: 0.5
+    contamination: 0.1
+    # The published per-well files have no position, object-number or parent/child columns
+    # (2,977 features; ours have 35 more). Left out before the filter, as in the authors' data.
+    drop_feature_patterns: [_Location_, _Number_Object_Number, _Parent_, _Children_]
+annotate:
+  perform: false
+normalize:
+  perform: false
+normalize_negcon:
+  perform: false
+feature_select:
+  perform: false
+feature_select_negcon:
+  perform: false
+options:
+  compression: gzip   # the pipeline's file names are .csv.gz; no float_format (full precision)
+  samples: all

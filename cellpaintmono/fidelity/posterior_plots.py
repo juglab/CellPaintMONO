@@ -1,8 +1,7 @@
 """Figures for the posterior comparison (`cellpaintmono.fidelity.posterior`).
 
-Colours: original = grey, mmse = blue, posterior samples = orange, average of
-the samples = purple. All values are in units of the original cell-to-cell
-spread (robust z) unless a panel says otherwise.
+Colours: original grey, mmse blue, samples orange, sample average purple.
+Values are in robust z units unless a panel says otherwise.
 """
 
 from __future__ import annotations
@@ -43,8 +42,7 @@ FAMILY_COLOR = dict(
 )
 
 
-# first central moments are zero by definition (their values are rounding noise);
-# sub-object positions and object numbers are bookkeeping, not measurements
+# first central moments are zero by definition; locations and object numbers are bookkeeping
 DEGENERATE = ("CentralMoment_0_1", "CentralMoment_1_0", "_Location_", "_Number_Object_Number")
 
 
@@ -56,19 +54,9 @@ def drop_degenerate(table: pd.DataFrame) -> pd.DataFrame:
 
 def load_groups(root: str | Path, groups: list[tuple[str, str]] | None = None
                 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """`metrics.csv` and `reliability.csv` of several groups, concatenated.
+    """Concatenated `metrics.csv` and `reliability.csv` of several groups, without degenerate features.
 
-    Parameters
-    ----------
-    root : str or pathlib.Path
-        Output root of `posterior_uncertainty.py`.
-    groups : list of (experiment, group) or None
-        Groups to load; every finished group (with DONE) if None.
-
-    Returns
-    -------
-    tuple of pandas.DataFrame
-        Metrics and reliability, without degenerate features.
+    `groups` is a list of (experiment, group); every group with a DONE file if None.
     """
     root = Path(root)
     if groups is None:
@@ -108,23 +96,9 @@ def plot_cell_examples(
     n_cells: int = 30,
     seed: int = 0,
 ) -> plt.Figure:
-    """Original, mmse and the five samples of the same cells, for a few features.
+    """Original, mmse and samples of `n_cells` random cells, one panel per (compartment, feature).
 
-    Parameters
-    ----------
-    cells : dict
-        Contents of a `cells.npz` written by `posterior_uncertainty.py`.
-    examples : list of (compartment, feature)
-        Features to show, one panel each.
-    n_cells : int
-        Random cells per panel, sorted by their original value.
-    seed : int
-        Seed of the random choice.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One row of panels.
+    `cells` is the contents of a `cells.npz` written by `posterior_uncertainty.py`.
     """
     _style()
     fig, axes = plt.subplots(len(examples), 1, figsize=(7.2, 1.9 * len(examples)), squeeze=False)
@@ -165,23 +139,9 @@ def plot_cell_examples(
 
 
 def plot_error_vs_uncertainty(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Per feature: uncertainty (x) against error (y); the diagonal = honest.
+    """Per feature: spread of the samples (x) against error of their average (y), one panel per compartment.
 
-    The error is that of the average of the K samples, scaled by sqrt(K / (K + 1))
-    so that a calibrated posterior lies on the diagonal. Above the diagonal the
-    samples agree more than they should (overconfident).
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One panel per compartment.
+    The error is scaled by sqrt(K / (K + 1)) so a calibrated posterior lies on the diagonal.
     """
     _style()
     k = _k(metrics)
@@ -218,23 +178,7 @@ def plot_error_vs_uncertainty(metrics: pd.DataFrame, title: str = "") -> plt.Fig
 
 
 def plot_rank_histograms(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Where the original falls among the K sorted samples, per family.
-
-    Flat bars at 1 / (K + 1) = calibrated; tall outer bars = the samples miss the
-    original (overconfident); one tall side = a shift in one direction.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One small panel per feature family.
-    """
+    """Rank of the original among the K sorted samples, one panel per family (flat = calibrated)."""
     _style()
     k = _k(metrics)
     fams = present_families(metrics)
@@ -267,24 +211,7 @@ def plot_rank_histograms(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
 
 
 def plot_offset_effect(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """How much of the miss is a shift shared by all cells of an image?
-
-    Per family: how often the original falls inside the sample range, as
-    measured and after removing each image's shared shift (what per-plate
-    normalisation would do), and the share of the error that is such a shift.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups (with the `*_offset_removed` columns).
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Two panels of bars.
-    """
+    """Per family: coverage as measured and with each image's shared shift removed, and the shift's share of the error."""
     _style()
     k = _k(metrics)
     fams = present_families(metrics)
@@ -313,26 +240,9 @@ def plot_offset_effect(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
 
 
 def plot_reliability(reliability: pd.DataFrame, metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Does a larger uncertainty mean a larger error? Cells binned by uncertainty.
+    """Error against uncertainty with cells binned by uncertainty, median per family (left sample average, right mmse).
 
-    Per family the median over features of each uncertainty bin. A rising line
-    means the uncertainty points to the wrong cells; on the diagonal it also has
-    the right size. Note: the bins are made from the same noisy spread, which
-    flattens the line a little (regression to the mean).
-
-    Parameters
-    ----------
-    reliability : pandas.DataFrame
-        `reliability.csv` of one or more groups.
-    metrics : pandas.DataFrame
-        Matching `metrics.csv` (for the family of each feature).
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Left: sample average; right: mmse.
+    Binning by the same noisy spread flattens the line slightly (regression to the mean).
     """
     _style()
     fam = metrics[["compartment", "feature", "family"]].drop_duplicates()
@@ -355,24 +265,7 @@ def plot_reliability(reliability: pd.DataFrame, metrics: pd.DataFrame, title: st
 
 
 def plot_mmse_vs_samples(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """mmse, one sample and the average of the samples, per feature family.
-
-    Left: per-cell agreement with the original (Spearman rho, higher = better).
-    Middle: error (RMS, lower = better). Right: cell-to-cell variation kept,
-    prediction SD / original SD (1 = same variation; below 1 = too uniform).
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Three panels of grouped bars.
-    """
+    """Per family: per-cell rho, RMS error and SD ratio of mmse, one sample and the sample average."""
     _style()
     fams = present_families(metrics)
     g = metrics.groupby("family").median(numeric_only=True).loc[fams]
@@ -407,25 +300,7 @@ def plot_mmse_vs_samples(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
 
 
 def plot_agreement_between_samples(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Per feature: how well two samples agree (x) against how well a sample agrees
-    with the original (y).
-
-    Per-cell Spearman rho. On the diagonal the samples differ from each other as
-    much as from the original (honest uncertainty). Below it the samples agree
-    with each other more than with the original: MicroSplit is sure, and wrong.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One panel per compartment.
-    """
+    """Per feature: rho between two samples (x) against rho of a sample with the original (y)."""
     _style()
     comps = [c for c in ["Nuclei", "Cells", "Cytoplasm"] if c in set(metrics["compartment"])]
     fig, axes = plt.subplots(1, len(comps), figsize=(2.5 * len(comps) + 1.3, 2.9), sharex=True, sharey=True)
@@ -459,22 +334,7 @@ def plot_agreement_between_samples(metrics: pd.DataFrame, title: str = "") -> pl
 
 def load_distortion(fidelity_root: str | Path, experiment: str, group: str,
                     runs: list[str]) -> pd.DataFrame:
-    """Per-image distortion of every feature in each run (fidelity tables).
-
-    Parameters
-    ----------
-    fidelity_root : str or pathlib.Path
-        Folder with one subfolder per run (`/project/.../fidelity/dataset`).
-    experiment, group : str
-        The group.
-    runs : list of str
-        Run names.
-
-    Returns
-    -------
-    pandas.DataFrame
-        `distortion_per_feature.csv` of every run with a `run` column.
-    """
+    """Concatenated `distortion_per_feature.csv` of each run under `fidelity_root`, with a `run` column."""
     parts = []
     for run in runs:
         t = pd.read_csv(Path(fidelity_root) / run / experiment / group / "tables" / "distortion_per_feature.csv")
@@ -483,26 +343,7 @@ def load_distortion(fidelity_root: str | Path, experiment: str, group: str,
 
 
 def plot_distortion_mmse_vs_samples(distortion: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Per feature: per-image distortion of mmse (x) against the samples (y).
-
-    Distortion = distance between the predicted and the original cell population
-    of an image divided by the noise floor (1 = indistinguishable), from
-    `distortion_per_feature.csv` of the fidelity runs. Below the diagonal the
-    samples are closer to the original than mmse. Dots: median over the samples,
-    lines: their range.
-
-    Parameters
-    ----------
-    distortion : pandas.DataFrame
-        `load_distortion` output (runs `mmse` and samples).
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Left: every feature; right: median per family, mmse vs samples.
-    """
+    """Per-image distortion (distance / noise floor) of mmse against the samples, per feature and per family."""
     _style()
     keys = [c for c in ["experiment", "group", "compartment", "feature", "family"] if c in distortion]
     distortion = drop_degenerate(distortion)
@@ -547,23 +388,7 @@ def plot_distortion_mmse_vs_samples(distortion: pd.DataFrame, title: str = "") -
 
 
 def plot_channel_heatmaps(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Per channel and family: error of mmse, uncertainty, and inside-range rate.
-
-    Only single-channel families (intensity, radial distribution, granularity,
-    texture). Medians over features and compartments.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Three heatmaps.
-    """
+    """Heatmaps per channel and single-channel family: mmse error, uncertainty and coverage."""
     _style()
     d = metrics.dropna(subset=["channel"])
     fams = [f for f in ["Intensity", "Radial distrib.", "Granularity", "Texture"] if f in set(d["family"])]
@@ -596,20 +421,7 @@ def plot_channel_heatmaps(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
 
 
 def plot_granularity_scales(metrics: pd.DataFrame, title: str = "") -> plt.Figure:
-    """Granularity by scale and channel: agreement of mmse and inside-range rate.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Two panels (Cells compartment).
-    """
+    """Granularity of the Cells compartment by scale and channel: rho, spread and coverage."""
     _style()
     d = metrics[(metrics["family"] == "Granularity") & (metrics["compartment"] == "Cells")].dropna(subset=["channel", "scale"])
     k = _k(metrics)
@@ -637,29 +449,9 @@ def plot_granularity_scales(metrics: pd.DataFrame, title: str = "") -> plt.Figur
 def plot_group_overview(metrics: pd.DataFrame, value: str, label: str, center: float | None = None,
                         fmt: str = "{:.2f}", cmap: str = "viridis",
                         vmin: float | None = None, vmax: float | None = None) -> plt.Figure:
-    """Heatmap of one metric: groups (rows) by feature family (columns).
+    """Heatmap of the median of `value`: groups (rows) by feature family (columns).
 
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of several groups (columns `experiment`, `group`).
-    value : str
-        Metric column; the median over features and compartments is shown.
-    label : str
-        Title.
-    center : float or None
-        Value at the centre of a diverging colour map, or None.
-    fmt : str
-        Format of the cell labels.
-    cmap : str
-        Colour map.
-    vmin, vmax : float or None
-        Colour limits; from the data if None.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        The heatmap.
+    `center` gives a diverging colour map centred on that value.
     """
     _style()
     fams = present_families(metrics)
@@ -691,30 +483,7 @@ def plot_group_overview(metrics: pd.DataFrame, value: str, label: str, center: f
 
 def plot_top_features(metrics: pd.DataFrame, n: int = 20, title: str = "",
                       families: list[str] | None = None) -> plt.Figure:
-    """The features MicroSplit reproduces worst, with what the samples say.
-
-    Features ranked by the per-cell agreement of mmse with the original (Spearman
-    rho, lowest first). Per feature: rho of mmse with the original, of one sample
-    with the original, and between two samples. A long green bar next to short
-    blue and orange bars = the samples agree with each other but not with the
-    original (confidently wrong).
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one group.
-    n : int
-        Number of features shown.
-    title : str
-        Figure title.
-    families : list of str or None
-        Families to rank; all but sub-object means if None.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Horizontal bars.
-    """
+    """Rho of mmse, one sample and two samples for the `n` features with the lowest mmse rho."""
     _style()
     if families is None:
         families = [f for f in FAMILIES if f != "Mean"]
@@ -737,25 +506,7 @@ def plot_top_features(metrics: pd.DataFrame, n: int = 20, title: str = "",
 
 
 def plot_ranking_extremes(rank: pd.DataFrame, n: int = 20, title: str = "") -> plt.Figure:
-    """Best and worst reproduced measurements of a `feature_ranking` table.
-
-    Per row: error of mmse, error of one sample, and the uncertainty (spread of
-    the samples), in units of the original cell-to-cell spread.
-
-    Parameters
-    ----------
-    rank : pandas.DataFrame
-        `posterior.feature_ranking` output.
-    n : int
-        Rows per panel.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Left: best n; right: worst n.
-    """
+    """Errors and uncertainty of the best and worst `n` rows of a `feature_ranking` table."""
     _style()
     name = rank.columns[0]
     parts = [("best reproduced", rank.head(n)), ("worst reproduced", rank.tail(n).iloc[::-1])]
@@ -781,23 +532,7 @@ def plot_ranking_extremes(rank: pd.DataFrame, n: int = 20, title: str = "") -> p
 
 
 def plot_most_uncertain(rank: pd.DataFrame, n: int = 20, title: str = "") -> plt.Figure:
-    """Measurements where the five samples disagree most, with their error.
-
-    Parameters
-    ----------
-    rank : pandas.DataFrame
-        `posterior.feature_ranking` output.
-    n : int
-        Rows shown.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Left: spread and error; right: how often the original is inside the
-        sample range.
-    """
+    """The `n` measurements with the largest sample spread: spread, error and coverage."""
     _style()
     name = rank.columns[0]
     d = rank.nlargest(n, "uncertainty")
@@ -825,26 +560,7 @@ def plot_most_uncertain(rank: pd.DataFrame, n: int = 20, title: str = "") -> plt
 
 
 def plot_feature_map(rank: pd.DataFrame, n_labels: int = 6, title: str = "") -> plt.Figure:
-    """Every measurement: how much MicroSplit changes it (x) and how uncertain it is (y).
-
-    x: error (mean of mmse and one sample); y: spread of the samples; log scales.
-    The diagonal marks uncertainty as large as the error. Labels: the measurements
-    with the largest error and the largest uncertainty.
-
-    Parameters
-    ----------
-    rank : pandas.DataFrame
-        `posterior.feature_ranking` output.
-    n_labels : int
-        Labelled points per criterion.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        The scatter plot.
-    """
+    """Every measurement: error (x) against uncertainty (y), log scales, extremes labelled."""
     _style()
     name = rank.columns[0]
     d = rank.assign(error=(rank["error_mmse"] + rank["error_sample"]) / 2)
@@ -878,29 +594,7 @@ def plot_feature_map(rank: pd.DataFrame, n_labels: int = 6, title: str = "") -> 
 
 def plot_ranking_by_experiment(metrics: pd.DataFrame, rank: pd.DataFrame, n: int = 15,
                                value: str = "error", title: str = "") -> plt.Figure:
-    """Best and worst measurements of the ranking, per experiment.
-
-    Shows whether a measurement is good or bad in every experiment or only in
-    some. Values: median over each experiment's groups and channels.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of several groups.
-    rank : pandas.DataFrame
-        `posterior.feature_ranking(metrics, "measurement")`.
-    n : int
-        Best and worst rows shown.
-    value : {"error", "uncertainty"}
-        Error (mean of mmse and one sample) or spread of the samples.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Heatmap: measurements (rows) by experiment (columns).
-    """
+    """Heatmap of `value` per experiment for the best and worst `n` measurements of `rank`."""
     from .posterior import measurement_name
 
     _style()

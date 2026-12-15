@@ -1,0 +1,33 @@
+name: cytominer_ingest
+description: Write the merged CellProfiler CSVs of one plate as a SQLite backend with the cytominer-database layout
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Plate meta map (id, series, batch, plate)
+  - merged:
+      type: directory
+      description: Merged CellProfiler export folder (Image.csv and one CSV per compartment)
+  - exclude:
+      type: file
+      description: Optional CSV of excluded fields of view (Metadata_Well, Metadata_Site)
+  - compartments:
+      type: list
+      description: Compartment names, as the CSV file names
+output:
+  - sqlite:
+      type: file
+      description: <plate>.sqlite
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

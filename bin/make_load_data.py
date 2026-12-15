@@ -17,30 +17,10 @@ def build_rows(
     image_dir: Path,
     illum_dir: Path | None = None,
 ) -> list[dict[str, str]]:
-    """Build LoadData rows with absolute paths to the staged files.
+    """LoadData rows with absolute paths to the staged images (`Orig<channel>`) and illumination files.
 
-    Parameters
-    ----------
-    fovs : list of dict of str to str
-        One entry per field of view with `batch`, `plate`, `well`, `site` and one
-        file name per channel.
-    channels : list of str
-        Channel names; images are loaded as `Orig<channel>`.
-    image_dir : pathlib.Path
-        Folder holding the staged images.
-    illum_dir : pathlib.Path or None
-        Folder holding `<plate>_Illum<channel>.npy` files. No illumination
-        columns are written when None.
-
-    Returns
-    -------
-    list of dict of str to str
-        LoadData rows.
-
-    Raises
-    ------
-    FileNotFoundError
-        If a referenced image or illumination file is not staged.
+    Each fov dict has `batch`, `plate`, `well`, `site` and a file name per channel; no illumination
+    columns are written if `illum_dir` is None. Raises FileNotFoundError for a file not staged.
     """
     rows = []
     for fov in fovs:

@@ -15,17 +15,7 @@ NON_OBJECT_TABLES = {"Image", "Experiment"}
 
 @dataclass
 class Export:
-    """One ExportToSpreadsheet folder.
-
-    Attributes
-    ----------
-    image : pandas.DataFrame
-        `Image.csv`.
-    objects : dict of str to pandas.DataFrame
-        One table per object type, keyed by object name.
-    experiment : pandas.DataFrame or None
-        `Experiment.csv` (`Key`, `Value`), if present.
-    """
+    """One ExportToSpreadsheet folder: `Image.csv`, one table per object, and `Experiment.csv` if present."""
 
     image: pd.DataFrame
     objects: dict[str, pd.DataFrame]
@@ -34,17 +24,7 @@ class Export:
 
 @dataclass
 class JoinReport:
-    """Result of validating the joins of an export.
-
-    Attributes
-    ----------
-    n_images : int
-        Rows of the image table.
-    n_objects : dict of str to int
-        Rows per object table.
-    errors : list of str
-        Problems found; empty when every join is valid.
-    """
+    """Table sizes of an export and the join problems found (empty `errors` when valid)."""
 
     n_images: int
     n_objects: dict[str, int]
@@ -52,24 +32,7 @@ class JoinReport:
 
 
 def read_export(folder: str | Path) -> Export:
-    """Read an ExportToSpreadsheet folder.
-
-    Parameters
-    ----------
-    folder : str or pathlib.Path
-        Folder with `Image.csv`, optional `Experiment.csv` and one CSV per object.
-        Other CSV files (without `ImageNumber` and `ObjectNumber`) are ignored.
-
-    Returns
-    -------
-    Export
-        The tables of the folder.
-
-    Raises
-    ------
-    FileNotFoundError
-        If `Image.csv` is missing.
-    """
+    """Read an ExportToSpreadsheet folder; CSVs without `ImageNumber` and `ObjectNumber` are ignored."""
     folder = Path(folder)
     if not (folder / "Image.csv").exists():
         raise FileNotFoundError(f"No Image.csv in {folder}")
@@ -91,15 +54,7 @@ def _is_object_table(path: Path) -> bool:
 
 
 def write_export(export: Export, folder: str | Path) -> None:
-    """Write an export with the same file layout CellProfiler uses.
-
-    Parameters
-    ----------
-    export : Export
-        Tables to write.
-    folder : str or pathlib.Path
-        Output folder, created if needed.
-    """
+    """Write an export in the CellProfiler file layout."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     export.image.to_csv(folder / "Image.csv", index=False)
@@ -110,28 +65,10 @@ def write_export(export: Export, folder: str | Path) -> None:
 
 
 def merge_exports(exports: list[Export], image_keys: list[str] = IMAGE_KEYS) -> Export:
-    """Merge exports of disjoint image sets and renumber `ImageNumber`.
+    """Merge exports of disjoint image sets, sorting images by `image_keys` and renumbering `ImageNumber` from 1.
 
-    Images are sorted by `image_keys` and numbered from 1. Object tables keep
-    their `ObjectNumber` and parent columns, which are scoped to one image.
-
-    Parameters
-    ----------
-    exports : list of Export
-        Exports to merge, for example one per field of view.
-    image_keys : list of str
-        Image table columns that identify a field of view.
-
-    Returns
-    -------
-    Export
-        The merged export. `Experiment.csv` is taken from the first export.
-
-    Raises
-    ------
-    ValueError
-        If no exports are given, the object tables differ between exports, an
-        image key is duplicated, or the exports ran different pipelines.
+    `ObjectNumber` and parent columns are per image and kept; `Experiment.csv` comes from the first export.
+    Raises ValueError on differing object tables, duplicate image keys or different pipelines.
     """
     if not exports:
         raise ValueError("No exports to merge")
@@ -188,20 +125,7 @@ def _pipeline_text(export: Export) -> str | None:
 
 
 def validate_joins(export: Export, image_keys: list[str] = IMAGE_KEYS) -> JoinReport:
-    """Check that image keys, object counts and parent links are consistent.
-
-    Parameters
-    ----------
-    export : Export
-        Export to check.
-    image_keys : list of str
-        Image table columns that identify a field of view.
-
-    Returns
-    -------
-    JoinReport
-        Table sizes and every problem found.
-    """
+    """Check that image keys, object counts and parent links are consistent."""
     image = export.image
     report = JoinReport(
         n_images=len(image), n_objects={n: len(t) for n, t in export.objects.items()}
@@ -230,8 +154,7 @@ def validate_joins(export: Export, image_keys: list[str] = IMAGE_KEYS) -> JoinRe
             counts = table.groupby("ImageNumber").size()
             expected = image.set_index("ImageNumber")[count_column]
             observed = counts.reindex(expected.index, fill_value=0)
-            # An image set skipped by FlagImage ("Skip image set if flagged") has no
-            # count and no rows; that is consistent, not a broken join.
+            # Image sets skipped by FlagImage have no count and no rows, which is consistent.
             skipped = expected.isna() & (observed == 0)
             mismatched = ((observed != expected) & ~skipped).sum()
             if mismatched:

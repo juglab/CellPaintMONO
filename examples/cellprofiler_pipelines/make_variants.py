@@ -2,37 +2,17 @@
 
     python3 examples/cellprofiler_pipelines/make_variants.py [--check]
 
-For every pipeline the CellProfiler runs use (see examples/cellprofiler_runs/plan.py)
-this writes two copies next to this script:
+biological_channels/<experiment>/<name>.cppipe: the published pipeline restricted to the channels
+MicroSplit unmixes (modules using only dropped channels are disabled, dropped channels removed from
+multi-channel modules, and images derived only from dropped images dropped too); cpg0029 keeps its
+raw Brightfield. Used for original images and uint16 predictions.
 
-  biological_channels/<experiment>/<name>.cppipe
-      The published pipeline restricted to the channels MicroSplit unmixes. Every channel
-      that was not unmixed (brightfield, digital phase contrast, and the fluorescent
-      channels a batch did not unmix) is dropped: modules that only process a dropped
-      channel are disabled, and the channel is removed from modules that handle several
-      channels (CorrectIlluminationApply groups, image lists of the Measure modules).
-      Exception: cpg0029 keeps its real Brightfield images (raw channel, the same file in
-      both series). Used for the original images and for predictions saved as uint16.
+float32/<experiment>/<name>.cppipe: the same plus one ImageMath per predicted channel after LoadData,
+<name>Float32 / 65535 -> <name>, because CellProfiler rescales uint16 but not float32 images.
 
-  float32/<experiment>/<name>.cppipe
-      The biological_channels pipeline with one ImageMath module per predicted channel right
-      after LoadData: <name>Float32 * (1/65535) -> <name>, values clipped to [0, 1].
-      CellProfiler divides uint16 images by 65535 when it loads them (LoadData "Rescale
-      intensities?: Yes") but loads float32 images unchanged, so float32 predictions on the
-      raw intensity scale need this step to match the original images. Downstream modules
-      are untouched, so feature names are the same as in the biological_channels series.
-      The LoadData CSV must name these images <name>Float32 (FileName_OrigDNAFloat32, ...).
+channels.json: per pipeline, the predicted, raw and dropped channels.
 
-  channels.json
-      Per pipeline: predicted channels (rescaled in float32/), raw channels, dropped channels,
-      so the runner can build matching LoadData CSVs.
-
-Dropped channels are followed through the pipeline: an image produced only from dropped
-images is dropped too (OrigLowZBF -> DownsampledLzBF -> IllumLzBF -> ...), and any
-remaining reference to a dropped image in an enabled module is an error.
-
---check regenerates in memory and fails if a written file differs (for tests / CI).
-Standard library only.
+--check regenerates in memory and fails if a written file differs. Standard library only.
 """
 
 import argparse
@@ -51,12 +31,8 @@ CPG0039 = PROJECT + "/cpg0039-garcia-fossa-livecellpainting/unicamp/workspace/pi
 SCALE = 1.0 / 65535
 SUFFIX = "Float32"
 
-# Channels MicroSplit did not unmix, as LoadData names them (Orig<channel>). cpg0029 names
-# from the Phenix Index.idx.xml: Phase = "Digital Phase Contrast", Brightfield =
-# "Brightfield high", Actin (Batch1, Batch3) = "PhenoVue 400LS" (no dye on those plates),
-# 647 = "Alexa 647". cpg0029 keeps the real Brightfield images (RAW): brightfield features
-# are in the authors' published profiles (DECISIONS 2026-11-18, 2026-11-27); phase, ch8
-# Actin of Batch1/3 and 647 are not in the published profiles.
+# Channels MicroSplit did not unmix, as LoadData names them. cpg0029 keeps the raw Brightfield
+# images, whose features are in the published profiles; Actin of Batch1/3 had no dye.
 CPG0029_DROP = {
     "2023_05_15_Batch1": ["OrigPhase", "OrigActin"],
     "2023_05_17_Batch2": ["OrigPhase"],  # 6 unmixed channels incl. Actin
@@ -66,8 +42,8 @@ CPG0029_DROP = {
 CPG0029_RAW = ["OrigBrightfield"]
 CPG0000_DROP = ["OrigBrightfield", "OrigHighZBF", "OrigLowZBF"]
 
-# (experiment, output name, source pipeline, dropped channels, raw channels). Raw channels
-# are kept but are real microscope images (uint16) in both series: not rescaled in float32/.
+# (experiment, output name, source pipeline, dropped channels, raw channels); raw channels
+# are real uint16 images in both series and are not rescaled in float32/.
 PIPELINES = [
     ("cpg0000", "illum", JUMP1 + "/illum_without_batchfile.cppipe", CPG0000_DROP, []),
     ("cpg0000", "analysis", JUMP1 + "/CPJUMP1_analysis_without_batchfile_406.cppipe", CPG0000_DROP, []),
@@ -140,8 +116,7 @@ def inputs(module):
 
 
 def outputs(module):
-    # Only the main output: optional extras such as CorrectIlluminationCalculate's
-    # "Name the averaged image" share placeholder names across modules and are not kept.
+    # Optional extra outputs share placeholder names across modules, so only the main one counts.
     return [v for k, v in module.settings if k == "Name the output image" and is_image(v)]
 
 
@@ -243,9 +218,10 @@ LOADER_MEASUREMENTS = ("FileName", "PathName", "URL", "MD5Digest", "Scaling", "H
 
 
 def fix_export_list(modules, channels, shift, where):
-    """ExportToSpreadsheet with a fixed measurement list (cpg0036): the loader measurements
-    of a scaled channel are now recorded under <name>Float32, and per-module columns
-    (ExecutionTime_NN<Module>, ModuleError_NN<Module>) move down by `shift`."""
+    """Fix a fixed ExportToSpreadsheet measurement list (cpg0036) for the float32 variant.
+
+    Loader measurements of scaled channels move to <name>Float32; per-module columns shift by `shift`.
+    """
     loader = re.compile(r"^(Image\|(?:{})_)({})$".format("|".join(LOADER_MEASUREMENTS),
                                                        "|".join(map(re.escape, channels))))
     numbered = re.compile(r"^(Image\|(?:ExecutionTime|ModuleError)_)(\d+)(\w+)$")

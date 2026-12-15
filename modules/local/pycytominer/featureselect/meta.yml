@@ -1,0 +1,36 @@
+name: pycytominer_featureselect
+description: Feature selection over one batch (recipe pipeline_feature_select) plus which operation dropped each feature
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Batch meta map (id, series, batch)
+  - profiles:
+      type: file
+      description: Normalised profiles of every plate of the batch
+  - config:
+      type: file
+      description: Recipe-style YAML
+  - section:
+      type: string
+      description: Config section name
+output:
+  - profiles:
+      type: file
+      description: <plate>_normalized_feature_select[_suffix]_<level>.csv.gz
+  - dropped:
+      type: file
+      description: <batch>_feature_select[_suffix]_<level>_dropped.csv (feature, rule)
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

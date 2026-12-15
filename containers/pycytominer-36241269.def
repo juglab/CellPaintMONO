@@ -1,0 +1,22 @@
+# Generated from pycytominer.def.template; build from the containers/ folder.
+# pycytominer image for one paper's profiling (see the matching *.environment.yml).
+# Build (no root needed):
+#   APPTAINER_TMPDIR=/localscratch/$USER apptainer build /project/cell_paint_mono/containers/apptainer/pycytominer-<version>.sif \
+#       containers/pycytominer-<version>.def
+Bootstrap: docker
+From: mambaorg/micromamba:1.5.10
+
+%files
+    pycytominer-36241269.environment.yml /opt/environment.yml
+
+%post
+    export TMPDIR=/opt/tmp && mkdir -p /opt/tmp
+    micromamba create -y -p /opt/env -f /opt/environment.yml
+    micromamba clean -a -y
+    /opt/env/bin/python -m pip freeze > /opt/pip_freeze.txt
+    micromamba list -p /opt/env > /opt/conda_list.txt
+    rm -rf /opt/tmp
+
+%environment
+    export PATH=/opt/env/bin:$PATH
+    export PYTHONNOUSERSITE=1

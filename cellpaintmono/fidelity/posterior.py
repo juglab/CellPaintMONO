@@ -1,27 +1,7 @@
 """MicroSplit posterior samples against the mmse prediction and the original.
 
-The fidelity runs compare one prediction run (mmse or one posterior sample) with
-the original. Every run matched its nuclei to the original nuclei
-(`tables/object_pairs.csv`), so the same original cell can be followed into the
-mmse run and into every sample run without new matching. For each original cell
-found in all of them this module collects the feature values
-
-* `o`: original,
-* `m`: mmse prediction,
-* `s_1 ... s_K`: the K posterior samples,
-
-on the robust z-scale of the original (units of the original cell-to-cell
-spread), and summarises every feature:
-
-* error: how far the predictions are from the original,
-* uncertainty (spread): how much the K samples disagree with each other,
-* calibration: whether the uncertainty is as large as the error, and whether the
-  cells with the largest uncertainty are the cells with the largest error.
-
-With a calibrated posterior the original value behaves like one more sample: it
-falls below all K samples in 1 of K + 1 cells, between two samples equally often
-otherwise (flat rank histogram), inside the sample range in (K - 1) / (K + 1) of
-cells, and the error of the sample mean is sqrt((K + 1) / K) times the spread.
+Follows each original cell into the mmse and sample runs through the saved nucleus pairs
+and summarises error, uncertainty (sample spread) and calibration per feature, in robust z.
 """
 
 from __future__ import annotations
@@ -47,18 +27,7 @@ IMAGE_KEYS = ["Metadata_Plate", "Metadata_Well", "Metadata_Site"]
 
 
 def read_images(folder: str | Path) -> pd.DataFrame:
-    """`Image.csv` of a fidelity input folder with an `image_id` column.
-
-    Parameters
-    ----------
-    folder : str or pathlib.Path
-        Merged CellProfiler export of one group (`fidelity_inputs/<group>`).
-
-    Returns
-    -------
-    pandas.DataFrame
-        Columns `ImageNumber` and `image_id` (plate_well_site).
-    """
+    """`ImageNumber` and `image_id` (plate_well_site) of a fidelity input folder's `Image.csv`."""
     image = pd.read_csv(
         Path(folder) / "Image.csv", usecols=["ImageNumber", *IMAGE_KEYS], dtype=str
     )
@@ -70,26 +39,9 @@ def read_images(folder: str | Path) -> pd.DataFrame:
 def read_objects(
     path: str | Path, image_numbers: set[int], block_mb: int = 64
 ) -> pd.DataFrame:
-    """Rows of a large CellProfiler object table for some images only.
+    """Rows of a large CellProfiler object table for some images only, streamed block by block.
 
-    The file is streamed block by block, so memory holds only the kept rows.
-    Every column except text columns is read as a number (CellProfiler writes
-    integers and floats in the same column).
-
-    Parameters
-    ----------
-    path : str or pathlib.Path
-        Object CSV, e.g. `Cells.csv`.
-    image_numbers : set of int
-        `ImageNumber` values to keep.
-    block_mb : int
-        Size of the blocks read at once.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Kept rows; numeric columns as float32, `ImageNumber`, `ObjectNumber` and
-        the parent column as int.
+    Numeric columns are float32; `ImageNumber`, `ObjectNumber` and the parent column are int.
     """
     header = pd.read_csv(path, nrows=0).columns
     types = {
@@ -126,23 +78,7 @@ def read_objects(
 
 @dataclass
 class LinkedCells:
-    """Feature values of the same original cells in every run.
-
-    Attributes
-    ----------
-    compartment : str
-        Nuclei, Cells or Cytoplasm.
-    features : pandas.DataFrame
-        One row per feature: `feature`, `family`, `channel`, `channels`, `scale`.
-    cells : pandas.DataFrame
-        One row per linked cell: `image_id`, `ref_object` (original nucleus).
-    original : numpy.ndarray
-        Robust z-scores, shape (cells, features).
-    mmse : numpy.ndarray
-        Same shape.
-    samples : numpy.ndarray
-        Shape (K, cells, features).
-    """
+    """Robust z-scores of the same original cells in every run; `samples` has shape (K, cells, features)."""
 
     compartment: str
     features: pd.DataFrame
@@ -153,19 +89,7 @@ class LinkedCells:
 
 
 def linked_nuclei(pair_files: dict[str, str | Path]) -> pd.DataFrame:
-    """Original nuclei matched in every prediction run.
-
-    Parameters
-    ----------
-    pair_files : dict of str to path
-        Run name to its `tables/object_pairs.csv`.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Columns `image_id`, `ref_object` and one column per run with the matched
-        nucleus number in that run.
-    """
+    """Original nuclei matched in every run (`pair_files`: run name to its `object_pairs.csv`), one column per run."""
     linked = None
     for run, path in pair_files.items():
         pairs = pd.read_csv(path)
@@ -180,23 +104,7 @@ def linked_nuclei(pair_files: dict[str, str | Path]) -> pd.DataFrame:
 def child_numbers(
     table: pd.DataFrame, images: pd.DataFrame, compartment: str
 ) -> pd.Series:
-    """Object number of each nucleus's object in a compartment.
-
-    Parameters
-    ----------
-    table : pandas.DataFrame
-        Object table of the compartment (with `ImageNumber`, `ObjectNumber`
-        and, unless it is the nuclei table, `Parent_Nuclei`).
-    images : pandas.DataFrame
-        `read_images` output of the same run.
-    compartment : str
-        Compartment name.
-
-    Returns
-    -------
-    pandas.Series
-        Indexed by (image_id, nucleus number), values = row position in `table`.
-    """
+    """Row position in `table` of each nucleus's object, indexed by (image_id, nucleus number)."""
     image_id = table["ImageNumber"].map(images.set_index("ImageNumber")[IMAGE_ID])
     parent = table["ObjectNumber"] if compartment == PRIMARY else table[PARENT]
     index = pd.MultiIndex.from_arrays([image_id, parent])
@@ -215,33 +123,10 @@ def link_compartment(
     exclude_images: tuple[str, ...] = ("RescaleIntensity",),
     channels: list[str] | None = None,
 ) -> LinkedCells:
-    """Collect linked feature values of one compartment.
+    """Linked, robust z-scored feature values of one compartment.
 
-    Parameters
-    ----------
-    compartment : str
-        Compartment name.
-    nuclei : pandas.DataFrame
-        `linked_nuclei` output (restricted to the loaded images).
-    tables : dict of str to pandas.DataFrame
-        Run name (`original`, `mmse` and the sample runs) to its object table.
-    images : dict of str to pandas.DataFrame
-        Run name to its `read_images` output.
-    sample_runs : list of str
-        Names of the posterior sample runs.
-    clip : float
-        Robust z-scores are clipped to [-clip, clip].
-    max_missing : float
-        Largest allowed fraction of missing original values per feature.
-    exclude_images : tuple of str
-        Image names whose measurements are not features.
-    channels : list of str or None
-        Channel names for the feature annotation; detected if None.
-
-    Returns
-    -------
-    LinkedCells
-        Cells linked in every run, with z-scored values.
+    `tables` and `images` map run names (`original`, `mmse` and the sample runs) to their tables;
+    z-scores are clipped to [-clip, clip].
     """
     runs = ["original", "mmse", *sample_runs]
     rows = {}
@@ -288,34 +173,12 @@ def link_compartment(
 
 
 def _ranks(x: npt.NDArray) -> npt.NDArray:
-    """Ranks of each column, NaN where the value is NaN.
-
-    Parameters
-    ----------
-    x : numpy.ndarray
-        Shape (cells, features).
-
-    Returns
-    -------
-    numpy.ndarray
-        Average ranks per column (float), NaN kept.
-    """
+    """Average ranks of each column, NaN kept."""
     return rankdata(x, axis=0, nan_policy="omit")
 
 
 def _pearson_columns(a: npt.NDArray, b: npt.NDArray) -> npt.NDArray:
-    """Pearson correlation per column, over rows where both are not NaN.
-
-    Parameters
-    ----------
-    a, b : numpy.ndarray
-        Shape (cells, features).
-
-    Returns
-    -------
-    numpy.ndarray
-        One value per feature; NaN when a column is constant or too short.
-    """
+    """Pearson correlation per column over rows where both are not NaN; NaN if fewer than 3."""
     ok = ~(np.isnan(a) | np.isnan(b))
     n = ok.sum(axis=0)
     a = np.where(ok, a, 0.0)
@@ -329,21 +192,7 @@ def _pearson_columns(a: npt.NDArray, b: npt.NDArray) -> npt.NDArray:
 
 
 def _spearman_columns(a: npt.NDArray, b: npt.NDArray) -> npt.NDArray:
-    """Spearman correlation per column of two aligned arrays, ignoring NaN rows.
-
-    Both arrays must have NaN in the same places (as in `feature_metrics`), so
-    that the ranks are taken over the same cells.
-
-    Parameters
-    ----------
-    a, b : numpy.ndarray
-        Shape (cells, features).
-
-    Returns
-    -------
-    numpy.ndarray
-        One value per feature; NaN when a column is constant.
-    """
+    """Spearman correlation per column; both arrays must have NaN in the same places."""
     return _pearson_columns(_ranks(a), _ranks(b))
 
 
@@ -360,50 +209,14 @@ def feature_metrics(linked: LinkedCells) -> pd.DataFrame:
 
 
 def _feature_metrics(linked: LinkedCells) -> pd.DataFrame:
-    """Error, uncertainty and calibration of every feature.
+    """Error, uncertainty and calibration of every feature, in robust z.
 
-    All values are in units of the original cell-to-cell spread (robust z).
-
-    Parameters
-    ----------
-    linked : LinkedCells
-        Linked values of one compartment.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per feature with the annotation columns and
-
-        * `n_cells`: linked cells without missing values,
-        * `rho_mmse`, `rho_sample`, `rho_sample_mean`: per-cell Spearman
-          correlation with the original, of mmse, of single samples (mean over
-          samples) and of the average of the K samples,
-        * `rmse_mmse`, `rmse_sample`, `rmse_sample_mean`: root mean squared
-          difference from the original,
-        * `bias_mmse`, `bias_sample`: mean difference from the original,
-        * `spread`: root mean variance of the K samples per cell (uncertainty),
-        * `spread_skill`: spread * sqrt((K + 1) / K) / rmse_sample_mean; 1 when
-          the uncertainty is as large as the error, below 1 when the samples
-          agree more than they should (overconfident),
-        * `spread_error_rho`: Spearman correlation across cells between the
-          spread of a cell and the error of its sample mean; above 0 when the
-          uncertain cells are the wrong ones,
-        * `coverage`: fraction of cells whose original value lies inside the
-          range of the K samples; (K - 1) / (K + 1) when calibrated,
-        * `rank_0 ... rank_K`: rank histogram, fraction of cells with the
-          original below all samples (0), ..., above all samples (K),
-        * `sd_ratio_original`=1 implied; `sd_ratio_mmse`, `sd_ratio_sample`:
-          cell-to-cell SD of the prediction divided by that of the original,
-        * `mmse_minus_sample_mean`: mean of mmse minus the average sample, the
-          part of the mmse value caused by averaging in pixel space,
-        * `averaging_gap`: RMS difference between mmse and the average sample,
-          divided by the spread,
-        * `*_offset_removed`: `rmse_mmse`, `spread_skill` and `coverage` after
-          subtracting from the predictions the shift each image shares (median
-          over its cells of sample average minus original); what is left is
-          the cell-by-cell error,
-        * `offset_share`: fraction of the squared error of the sample average
-          that is such a shared per-image shift.
+    Columns: `rho_*` per-cell Spearman rho with the original; `rmse_*` and `bias_*` against the
+    original; `spread` RMS sample SD; `spread_skill` spread * sqrt((K + 1) / K) / rmse_sample_mean
+    (1 = calibrated); `spread_error_rho`; `coverage` fraction of originals inside the sample range;
+    `rank_0..rank_K` rank histogram; `sd_ratio_*` prediction SD / original SD;
+    `mmse_minus_sample_mean`, `averaging_gap`; `*_offset_removed` after subtracting each image's
+    median shift; `offset_share` fraction of the squared error that is such a shift.
     """
     o, m, s = linked.original, linked.mmse, linked.samples
     k = s.shape[0]
@@ -452,8 +265,7 @@ def _feature_metrics(linked: LinkedCells) -> pd.DataFrame:
         out["mmse_minus_sample_mean"] = np.nanmean(m - s_mean, axis=0)
         out["averaging_gap"] = np.sqrt(np.nanmean((m - s_mean) ** 2, axis=0)) / out["spread"]
 
-        # the same after removing each image's shared shift (median over its cells
-        # of sample average minus original), as per-plate normalisation would
+        # the same after removing each image's shared shift, as per-plate normalisation would
         shift = (
             pd.DataFrame(err_mean)
             .groupby(linked.cells[IMAGE_ID].to_numpy())
@@ -473,25 +285,7 @@ def _feature_metrics(linked: LinkedCells) -> pd.DataFrame:
 
 
 def reliability(linked: LinkedCells, n_bins: int = 10) -> pd.DataFrame:
-    """Error against uncertainty, cells binned by their uncertainty.
-
-    For each feature, cells are split into `n_bins` equal-sized bins of the
-    spread of their K samples; per bin the mean spread and the RMS error of the
-    sample mean (scaled by sqrt(K / (K + 1)) so that a calibrated posterior lies
-    on the identity line).
-
-    Parameters
-    ----------
-    linked : LinkedCells
-        Linked values of one compartment.
-    n_bins : int
-        Number of uncertainty bins.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Columns `compartment`, `feature`, `bin`, `spread`, `error`, `error_mmse`.
-    """
+    """Per feature, cells in `n_bins` equal bins of spread: RMS spread, scaled sample-mean error and mmse error."""
     o, m, s = linked.original, linked.mmse, linked.samples
     k = s.shape[0]
     with warnings.catch_warnings():
@@ -521,23 +315,7 @@ def reliability(linked: LinkedCells, n_bins: int = 10) -> pd.DataFrame:
 
 
 def measurement_name(feature: str, channels: str | float | None) -> str:
-    """Feature name with its channel names replaced by `{ch}` (or `{ch1}`, `{ch2}`).
-
-    Lets the same measurement be compared across experiments whose channels have
-    different names.
-
-    Parameters
-    ----------
-    feature : str
-        Feature name, e.g. `Correlation_K_DNA_ER`.
-    channels : str or None
-        Channels found in the name, joined by `-` (the `channels` annotation).
-
-    Returns
-    -------
-    str
-        e.g. `Correlation_K_{ch1}_{ch2}`.
-    """
+    """Feature name with its channels replaced by `{ch}` (or `{ch1}`, `{ch2}`), e.g. `Correlation_K_{ch1}_{ch2}`."""
     if not isinstance(channels, str) or not channels:
         return feature
     found = channels.split("-")
@@ -567,36 +345,11 @@ RANK_VALUES = {
 def feature_ranking(
     metrics: pd.DataFrame, level: str = "measurement", min_experiments: int = 1
 ) -> pd.DataFrame:
-    """Rank CellProfiler features from best to worst reproduced, with uncertainty.
+    """Rank features from best to worst reproduced, with uncertainty.
 
-    Values are first the median over the groups of an experiment, then the median
-    over experiments, so that each experiment counts once whatever its number of
-    groups.
-
-    * `difference_index` (0 = best, 100 = worst): mean of the percentile ranks of
-      the error (RMS of mmse and of one sample, averaged) and of the per-cell
-      disagreement (1 - rho, mmse and one sample averaged). Small = the
-      predictions reproduce the feature closely.
-    * `uncertainty_index` (0 = samples agree, 100 = samples disagree most):
-      percentile rank of the spread of the five samples.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of several groups (with `experiment` and `group`).
-    level : {"measurement", "feature"}
-        `measurement`: channels replaced by `{ch}` and pooled, so measurements are
-        compared across experiments; `feature`: exact feature names.
-    min_experiments : int
-        Keep only rows found in at least this many experiments; the indices are
-        percentiles among the kept rows.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per compartment and measurement (or feature), sorted by
-        `difference_index`, with `n_experiments`, `experiments`, the indices and
-        the medians of `RANK_VALUES`.
+    Values are medians over each experiment's groups, then over experiments. `difference_index`
+    (0-100) averages the percentile ranks of error and 1 - rho; `uncertainty_index` is the
+    percentile rank of the spread. `level="measurement"` pools channels via `measurement_name`.
     """
     d = metrics.copy()
     if level == "measurement":

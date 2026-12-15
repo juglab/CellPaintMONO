@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""
-Run MicroSplit predictions on combined images.
-Must be run in microsplit conda environment.
-"""
+"""Run MicroSplit prediction on a combined image. Run in the microsplit conda environment."""
 
 import argparse
 import yaml
@@ -27,7 +24,7 @@ def main():
     target_channels = config["target_channels"]
     num_samples = config.get("num_samples", 10)
 
-    # Import MicroSplit modules (only available in microsplit env)
+    # only importable in the microsplit environment
     try:
         from microsplit_reproducibility.notebook_utils.JUMP import (
             load_pretrained_model,
@@ -38,7 +35,6 @@ def main():
         print(f"Details: {e}")
         return 1
 
-    # Load model
     print(f"Loading model from {model_checkpoint}")
     try:
         model = load_pretrained_model(
@@ -48,7 +44,6 @@ def main():
         print(f"ERROR: Failed to load model: {e}")
         return 1
 
-    # Load combined image
     combined_path = input_dir / f"{sample_id}.tif"
     if not combined_path.exists():
         print(f"ERROR: Combined image not found: {combined_path}")
@@ -57,7 +52,6 @@ def main():
     combined_img = tifffile.imread(combined_path)
     print(f"Loaded combined image: {combined_img.shape}, dtype={combined_img.dtype}")
 
-    # Predict
     print(f"Running prediction with {num_samples} MMSE samples")
     try:
         predictions = full_frame_evaluation(
@@ -69,17 +63,14 @@ def main():
 
     print(f"Predictions shape: {predictions.shape}")
 
-    # Save each predicted channel
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for i, channel_name in enumerate(target_channels):
         channel_dir = output_dir / channel_name
         channel_dir.mkdir(parents=True, exist_ok=True)
 
-        # Extract channel prediction
         channel_pred = predictions[..., i]
 
-        # Convert to uint16
         if channel_pred.dtype != np.uint16:
             pred_min = channel_pred.min()
             pred_max = channel_pred.max()
@@ -93,7 +84,6 @@ def main():
         tifffile.imwrite(output_path, channel_pred)
         print(f"Saved {channel_name} to {output_path}")
 
-    # Save prediction metadata
     metadata_dir = output_dir.parent / "metadata"
     metadata_dir.mkdir(parents=True, exist_ok=True)
 

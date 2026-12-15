@@ -23,7 +23,7 @@ import pandas as pd  # noqa: E402
 
 from compare import OUT, THRESHOLD, cases, is_feature, read  # noqa: E402
 
-# Validated categorical slots (blue, orange, aqua; all-pairs CVD check passes). Light theme.
+# Colour-blind-safe categorical colours.
 SERIES_COLORS = {"A": "#257de0", "B": "#f47230", "C": "#00b894"}
 SERIES_LABELS = {"A": "A original (uint16)", "B": "B float32 copy", "C": "C MicroSplit mmse"}
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"

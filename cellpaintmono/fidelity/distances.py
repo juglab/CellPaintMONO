@@ -1,12 +1,7 @@
-"""Distribution distances calibrated by a noise floor and a well-to-well yardstick.
+"""Distribution distances on robust z, calibrated by a noise floor and a well-to-well yardstick.
 
-All distances are computed on robust z-scores, so a distance of 0.5 means that
-cells move on average half a typical reference cell-to-cell spread.
-
-- Noise floor: the distance after shuffling reference/test labels within an image,
-  i.e. two samples of the same population at this sample size.
-- Well-to-well yardstick: the distance between reference cells of two wells minus
-  their own shuffle null, i.e. a typical biological (and plate) difference.
+Noise floor: distance after shuffling reference/test labels within an image.
+Yardstick: distance between reference cells of two wells minus their own shuffle null.
 """
 
 from __future__ import annotations
@@ -22,20 +17,7 @@ from sklearn.decomposition import PCA
 
 
 def w1(a: npt.NDArray, b: npt.NDArray) -> float:
-    """One-dimensional Wasserstein-1 distance, ignoring NaN.
-
-    Parameters
-    ----------
-    a : numpy.ndarray
-        First sample.
-    b : numpy.ndarray
-        Second sample.
-
-    Returns
-    -------
-    float
-        Distance, or NaN if either sample is empty.
-    """
+    """One-dimensional Wasserstein-1 distance ignoring NaN; NaN if either sample is empty."""
     a, b = a[~np.isnan(a)], b[~np.isnan(b)]
     if len(a) == 0 or len(b) == 0:
         return np.nan
@@ -45,24 +27,7 @@ def w1(a: npt.NDArray, b: npt.NDArray) -> float:
 def w1_shuffle_null(
     a: npt.NDArray, b: npt.NDArray, rng: np.random.Generator, n_shuffles: int
 ) -> npt.NDArray:
-    """W1 distances after shuffling the labels of two samples.
-
-    Parameters
-    ----------
-    a : numpy.ndarray
-        First sample.
-    b : numpy.ndarray
-        Second sample.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Number of shuffles.
-
-    Returns
-    -------
-    numpy.ndarray
-        One distance per shuffle; group sizes are kept.
-    """
+    """W1 distances after `n_shuffles` label shuffles of two samples, group sizes kept."""
     a, b = a[~np.isnan(a)], b[~np.isnan(b)]
     pool = np.concatenate([a, b])
     out = np.empty(n_shuffles)
@@ -81,31 +46,7 @@ def per_image_distances(
     rng: np.random.Generator,
     n_shuffles: int,
 ) -> tuple[npt.NDArray, npt.NDArray]:
-    """Reference vs test W1 and its noise floor per image and feature.
-
-    Parameters
-    ----------
-    z_ref : numpy.ndarray
-        Reference robust z-scores, shape (cells, features).
-    z_test : numpy.ndarray
-        Test robust z-scores, shape (cells, features).
-    ref_images : numpy.ndarray
-        Image id of each reference cell.
-    test_images : numpy.ndarray
-        Image id of each test cell.
-    image_ids : list of str
-        Images to compare.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Shuffles per image and feature for the noise floor.
-
-    Returns
-    -------
-    tuple of numpy.ndarray
-        Distance, mean shuffle distance and standard deviation of the shuffle
-        distances, each shape (images, features).
-    """
+    """Reference vs test W1, mean and SD of its shuffle null, each shape (images, features)."""
     n_features = z_ref.shape[1]
     distance = np.full((len(image_ids), n_features), np.nan)
     noise = np.full((len(image_ids), n_features), np.nan)
@@ -132,29 +73,7 @@ def well_pairs(
     max_pairs: int | None,
     rng: np.random.Generator,
 ) -> list[tuple[str, str]]:
-    """Pairs of different wells for the yardstick.
-
-    Parameters
-    ----------
-    wells : pandas.DataFrame
-        One row per well with columns `well_id` and `plate`.
-    mode : {"all", "same_plate"}
-        All pairs of wells, or only pairs on the same plate.
-    max_pairs : int or None
-        Random subset size; all pairs if None.
-    rng : numpy.random.Generator
-        Random generator.
-
-    Returns
-    -------
-    list of tuple of str
-        Well id pairs.
-
-    Raises
-    ------
-    ValueError
-        If no pair qualifies.
-    """
+    """Pairs of different wells (`mode` "all" or "same_plate"), a random subset of `max_pairs` if given."""
     plate = dict(zip(wells["well_id"], wells["plate"], strict=True))
     pairs = list(combinations(wells["well_id"], 2))
     if mode == "same_plate":
@@ -174,27 +93,7 @@ def well_yardstick(
     rng: np.random.Generator,
     n_shuffles: int,
 ) -> tuple[npt.NDArray, npt.NDArray]:
-    """W1 between reference cells of two wells and its shuffle null.
-
-    Parameters
-    ----------
-    z_ref : numpy.ndarray
-        Reference robust z-scores, shape (cells, features).
-    ref_wells : numpy.ndarray
-        Well id of each reference cell.
-    pairs : list of tuple of str
-        Well pairs.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Shuffles per pair and feature.
-
-    Returns
-    -------
-    tuple of numpy.ndarray
-        Distance, mean shuffle distance and standard deviation of the shuffle
-        distances, each shape (pairs, features).
-    """
+    """W1 between reference cells of each well pair, mean and SD of its shuffle null, each shape (pairs, features)."""
     n_features = z_ref.shape[1]
     distance = np.full((len(pairs), n_features), np.nan)
     noise = np.full((len(pairs), n_features), np.nan)
@@ -215,28 +114,8 @@ def distortion_table(
     well_noise: npt.NDArray,
     features: list[str],
 ) -> pd.DataFrame:
-    """Per-feature distortion relative to the noise floor and the yardstick.
-
-    Parameters
-    ----------
-    distance : numpy.ndarray
-        Reference vs test distance per image, shape (images, features).
-    noise : numpy.ndarray
-        Noise floor per image, same shape.
-    well_distance : numpy.ndarray
-        Reference well-pair distance, shape (pairs, features).
-    well_noise : numpy.ndarray
-        Shuffle null of each well pair, same shape.
-    features : list of str
-        Feature names.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Per feature: mean `distance` and `noise` over images,
-        `ratio_to_noise` = distance / noise, mean `well_distance` and
-        `well_noise` over pairs, and `fraction_of_well` =
-        (distance - noise) / (well_distance - well_noise).
+    """Per feature: mean distance and noise over images, mean well distance and noise over pairs,
+    `ratio_to_noise` and `fraction_of_well` = (distance - noise) / (well_distance - well_noise).
     """
     out = pd.DataFrame(
         {
@@ -255,40 +134,12 @@ def distortion_table(
 
 
 def fit_pca(z_ref: npt.NDArray, n_components: int, seed: int) -> PCA:
-    """PCA fitted on reference cells.
-
-    Parameters
-    ----------
-    z_ref : numpy.ndarray
-        Reference robust z-scores; NaN is treated as the median (0).
-    n_components : int
-        Number of components.
-    seed : int
-        Seed for the randomised solver, if used.
-
-    Returns
-    -------
-    sklearn.decomposition.PCA
-        Fitted model.
-    """
+    """PCA fitted on reference robust z-scores, NaN treated as the median (0)."""
     return PCA(n_components, random_state=seed).fit(np.nan_to_num(z_ref))
 
 
 def ot_distance(a: npt.NDArray, b: npt.NDArray) -> float:
-    """Exact Wasserstein-1 distance between two point clouds.
-
-    Parameters
-    ----------
-    a : numpy.ndarray
-        First cloud, shape (n, dims).
-    b : numpy.ndarray
-        Second cloud, shape (m, dims).
-
-    Returns
-    -------
-    float
-        Optimal transport cost with Euclidean ground cost and uniform weights.
-    """
+    """Exact Wasserstein-1 distance between two point clouds (Euclidean cost, uniform weights)."""
     cost = ot.dist(a, b, metric="euclidean")
     return float(
         ot.emd2(np.full(len(a), 1 / len(a)), np.full(len(b), 1 / len(b)), cost)
@@ -298,24 +149,7 @@ def ot_distance(a: npt.NDArray, b: npt.NDArray) -> float:
 def ot_shuffle_null(
     a: npt.NDArray, b: npt.NDArray, rng: np.random.Generator, n_shuffles: int
 ) -> npt.NDArray:
-    """Optimal transport distances after shuffling the labels of two clouds.
-
-    Parameters
-    ----------
-    a : numpy.ndarray
-        First cloud.
-    b : numpy.ndarray
-        Second cloud.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Number of shuffles.
-
-    Returns
-    -------
-    numpy.ndarray
-        One distance per shuffle.
-    """
+    """Optimal transport distances after `n_shuffles` label shuffles of two clouds."""
     pool = np.vstack([a, b])
     cost = ot.dist(pool, pool, metric="euclidean")
     n = len(a)
@@ -346,35 +180,9 @@ def multivariate_per_image(
     max_cells: int | None,
     return_null: bool = False,
 ) -> pd.DataFrame | tuple[pd.DataFrame, npt.NDArray]:
-    """Multivariate reference vs test distance per image with a permutation test.
+    """Per image: OT distance in PCA space, mean shuffle distance and permutation p-value.
 
-    Parameters
-    ----------
-    e_ref : numpy.ndarray
-        Reference cells in PCA space.
-    e_test : numpy.ndarray
-        Test cells in PCA space.
-    ref_images : numpy.ndarray
-        Image id of each reference cell.
-    test_images : numpy.ndarray
-        Image id of each test cell.
-    image_ids : list of str
-        Images to compare.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Label shuffles per image.
-    max_cells : int or None
-        Cells subsampled per image and series.
-    return_null : bool
-        Also return every shuffle distance.
-
-    Returns
-    -------
-    pandas.DataFrame or tuple
-        Per image: `distance`, `noise` (mean shuffle distance), `p_value`.
-        Images without cells in either series are left out. With
-        `return_null`, also the shuffle distances, shape (rows, n_shuffles).
+    Images without cells in either series are left out; `return_null` also returns every shuffle distance.
     """
     rows, nulls = [], []
     for image_id in image_ids:
@@ -408,31 +216,9 @@ def multivariate_yardstick(
     max_cells: int | None,
     return_null: bool = False,
 ) -> pd.DataFrame | tuple[pd.DataFrame, npt.NDArray]:
-    """Multivariate distance between reference cells of two wells.
+    """Per well pair: OT distance between reference cells and mean shuffle distance.
 
-    Parameters
-    ----------
-    e_ref : numpy.ndarray
-        Reference cells in PCA space.
-    ref_wells : numpy.ndarray
-        Well id of each reference cell.
-    pairs : list of tuple of str
-        Well pairs.
-    rng : numpy.random.Generator
-        Random generator.
-    n_shuffles : int
-        Label shuffles per pair.
-    max_cells : int or None
-        Cells subsampled per well.
-    return_null : bool
-        Also return every shuffle distance.
-
-    Returns
-    -------
-    pandas.DataFrame or tuple
-        Per pair: `well_a`, `well_b`, `distance`, `noise`. Pairs with a well
-        without cells are left out. With `return_null`, also the shuffle
-        distances, shape (rows, n_shuffles).
+    Pairs with an empty well are left out; `return_null` also returns every shuffle distance.
     """
     rows, nulls = [], []
     for well_a, well_b in pairs:

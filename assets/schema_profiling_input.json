@@ -1,0 +1,58 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/juglab/CellPaintMONO/main/assets/schema_profiling_input.json",
+    "title": "Profiling samplesheet",
+    "description": "One row per series and plate for the PROFILING step (per-cell measurements to per-well profiles).",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "series": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "errorMessage": "series: letters, digits, '_', '.', '-'"
+            },
+            "batch": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "batch: the batch name of the paper (feature selection runs over all plates of a batch)"
+            },
+            "plate": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "plate: Metadata_Plate value in Image.csv"
+            },
+            "merged": {
+                "type": "string",
+                "format": "directory-path",
+                "errorMessage": "merged: folder with merged Image.csv and compartment CSVs; leave empty to use this run's MERGE_EXPORTS output of the series"
+            },
+            "platemap": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "platemap: tab-separated platemap of the plate"
+            },
+            "external": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "external: tab-separated external metadata (optional)"
+            },
+            "exclude": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "exclude: CSV of excluded fields of view with Metadata_Well, Metadata_Site (optional)"
+            },
+            "config": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "config: profiling config (Broad profiling-recipe format), see configs/profiling/README.md"
+            }
+        },
+        "required": ["series", "batch", "plate", "config"]
+    },
+    "uniqueEntries": ["series", "batch", "plate"]
+}

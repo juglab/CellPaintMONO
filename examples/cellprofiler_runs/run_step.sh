@@ -5,10 +5,7 @@
 #   run_step.sh analysis <plan_dir> [task]   # chunk <task>: analysis pipeline on its FOVs
 #   run_step.sh merge    <plan_dir> [task]   # unit <task>: merge its chunks into merged/
 #
-# task defaults to SLURM_ARRAY_TASK_ID. Each step writes a DONE file and is skipped when
-# it exists, so failed tasks can be resubmitted without redoing finished ones.
-# Layout per unit: <out_dir>/{illum/, load_data_illum.csv, load_data_analysis.csv,
-# chunks/<first>-<last>/, merged/, logs/}.
+# task defaults to SLURM_ARRAY_TASK_ID. Each step writes a DONE file and is skipped when it exists.
 
 set -euo pipefail
 step=${1:?step}; plan=${2:?plan dir}; task=${3:-${SLURM_ARRAY_TASK_ID:?task}}

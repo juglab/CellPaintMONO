@@ -12,6 +12,7 @@ include { CELLPROFILER_ANALYSIS     } from './modules/local/cellprofiler/analysi
 include { MERGE_EXPORTS             } from './modules/local/merge_exports'
 include { FEATURE_FIDELITY          } from './modules/local/feature_fidelity'
 include { COMPARE_EXPORTS           } from './modules/local/compare_exports'
+include { PROFILING                 } from './subworkflows/local/profiling'
 
 workflow {
     validateParameters()
@@ -19,7 +20,13 @@ workflow {
 
     def channels = pipelineChannels()
     def ch_versions = channel.empty()
+    def ch_merged = channel.empty()
 
+    if (!params.input && !params.profiling_input) {
+        error "Give --input (images) and/or --profiling_input (profiling samplesheet)."
+    }
+
+    if (params.input) {
     ch_fovs = channel
         .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
         .map { row -> fovFromRow(row, channels) }
@@ -52,6 +59,7 @@ workflow {
 
     MERGE_EXPORTS(ch_series_exports)
     ch_versions = ch_versions.mix(MERGE_EXPORTS.out.versions)
+    ch_merged = MERGE_EXPORTS.out.merged
 
     if (params.reference_series && params.test_series) {
         ch_reference = MERGE_EXPORTS.out.merged.filter { meta, _dir -> meta.series == params.reference_series }
@@ -91,6 +99,28 @@ workflow {
             }
         COMPARE_EXPORTS(ch_compare_input)
         ch_versions = ch_versions.mix(COMPARE_EXPORTS.out.versions)
+    }
+    }
+
+    if (params.profiling_input) {
+        if (workflow.containerEngine && !params.pycytominer_container) {
+            error "Profiling needs --pycytominer_container: the image with the pycytominer version of the paper (containers/pycytominer-*.def)."
+        }
+        // Rows: [series, batch, plate, merged, platemap, external, exclude, config].
+        // Rows without `merged` take this run's MERGE_EXPORTS output of their series.
+        ch_rows = channel
+            .fromList(samplesheetToList(params.profiling_input, "${projectDir}/assets/schema_profiling_input.json"))
+            .map { series, batch, plate, merged, platemap, external, exclude, config ->
+                [[id: "${series}__${batch}__${plate}", series: series, batch: batch, plate: plate], merged, exclude ?: [], platemap ?: [], external ?: [], config]
+            }
+        ch_given = ch_rows.filter { row -> row[1] }
+        ch_from_run = ch_rows
+            .filter { row -> !row[1] }
+            .map { row -> [row[0].series, row] }
+            .combine(ch_merged.map { meta, dir -> [meta.series, dir] }, by: 0)
+            .map { _series, row, dir -> [row[0], dir] + row[2..5] }
+        PROFILING(ch_given.mix(ch_from_run), params.profiling_compartments.tokenize(','))
+        ch_versions = ch_versions.mix(PROFILING.out.versions)
     }
 
     ch_versions
@@ -165,10 +195,8 @@ def writeRunRecord() {
 }
 
 /*
- * Container images reported by the tasks (`container` in versions.yml). For
- * Singularity and Apptainer, also the image file in the cache folder and its
- * SHA-256. `workflow.container` is not used: it is resolved before the container
- * engine is known.
+ * Container images reported by the tasks, with the cached image file and SHA-256 for
+ * Singularity/Apptainer (`workflow.container` is resolved before the engine is known).
  */
 def containerImages(versionsPath) {
     def versions = file(versionsPath)

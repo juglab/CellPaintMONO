@@ -21,21 +21,9 @@ EXPERIMENT_WIDE_PREFIX = "ImageQuality_"
 def drop_experiment_wide_values(
     experiment: pd.DataFrame | None,
 ) -> tuple[pd.DataFrame | None, list[str]]:
-    """Drop experiment-wide measurements that are only valid for an unsplit run.
+    """Remove `ImageQuality_*` keys from `Experiment.csv`; return the table and the removed keys.
 
-    MeasureImageQuality writes thresholds aggregated over every image of a run to
-    `Experiment.csv`. When the run is split into tasks, each task holds the
-    aggregate of its own images only, so the values are removed.
-
-    Parameters
-    ----------
-    experiment : pandas.DataFrame or None
-        `Experiment.csv` with `Key` and `Value` columns.
-
-    Returns
-    -------
-    tuple of (pandas.DataFrame or None, list of str)
-        The filtered table and the removed keys.
+    MeasureImageQuality aggregates over the images of one task, so a split run's values are wrong.
     """
     if experiment is None:
         return None, []

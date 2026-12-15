@@ -47,20 +47,7 @@ CHANNEL_FAMILIES = ("Intensity", "Granularity", "Radial distrib.", "Texture")
 
 
 def is_feature(name: str, exclude_images: list[str]) -> bool:
-    """Whether a column is a measurement rather than bookkeeping.
-
-    Parameters
-    ----------
-    name : str
-        Column name.
-    exclude_images : list of str
-        Image names whose measurements are not features.
-
-    Returns
-    -------
-    bool
-        True for measurement columns.
-    """
+    """Whether a column is a measurement rather than bookkeeping or a measurement of an excluded image."""
     if name.startswith(NON_FEATURE_PREFIXES):
         return False
     tokens = (*NON_FEATURE_TOKENS, *exclude_images)
@@ -70,22 +57,7 @@ def is_feature(name: str, exclude_images: list[str]) -> bool:
 def select_features(
     reference: pd.DataFrame, test: pd.DataFrame, exclude_images: list[str]
 ) -> list[str]:
-    """Numeric measurement columns present in both tables.
-
-    Parameters
-    ----------
-    reference : pandas.DataFrame
-        Reference object table.
-    test : pandas.DataFrame
-        Test object table.
-    exclude_images : list of str
-        Image names whose measurements are dropped.
-
-    Returns
-    -------
-    list of str
-        Feature names in reference column order.
-    """
+    """Numeric measurement columns present in both tables, in reference column order."""
     return [
         c
         for c in reference.columns
@@ -97,18 +69,7 @@ def select_features(
 
 
 def robust_spread(values: npt.NDArray) -> float:
-    """Scaled median absolute deviation, ignoring NaN.
-
-    Parameters
-    ----------
-    values : numpy.ndarray
-        One-dimensional values.
-
-    Returns
-    -------
-    float
-        1.4826 * MAD, comparable to a standard deviation for normal data.
-    """
+    """1.4826 * MAD, ignoring NaN (comparable to an SD for normal data)."""
     med = np.nanmedian(values)
     return float(1.4826 * np.nanmedian(np.abs(values - med)))
 
@@ -116,22 +77,7 @@ def robust_spread(values: npt.NDArray) -> float:
 def filter_for_distances(
     reference: pd.DataFrame, features: list[str], max_missing: float
 ) -> list[str]:
-    """Drop features that cannot be robustly scaled.
-
-    Parameters
-    ----------
-    reference : pandas.DataFrame
-        Reference object table.
-    features : list of str
-        Candidate features.
-    max_missing : float
-        Largest allowed fraction of missing reference values.
-
-    Returns
-    -------
-    list of str
-        Features with non-zero reference MAD and few missing values.
-    """
+    """Features with non-zero reference MAD and at most `max_missing` missing reference values."""
     keep = []
     for f in features:
         values = reference[f].to_numpy(dtype=float)
@@ -143,20 +89,7 @@ def filter_for_distances(
 
 
 def detect_channels(table: pd.DataFrame, exclude_images: list[str]) -> list[str]:
-    """Channel names from `Intensity_MeanIntensity_<channel>` columns.
-
-    Parameters
-    ----------
-    table : pandas.DataFrame
-        Object table.
-    exclude_images : list of str
-        Image names that are not channels.
-
-    Returns
-    -------
-    list of str
-        Channel names in column order.
-    """
+    """Channel names from `Intensity_MeanIntensity_<channel>` columns, in column order."""
     prefix = "Intensity_MeanIntensity_"
     return [
         c[len(prefix) :]
@@ -166,18 +99,7 @@ def detect_channels(table: pd.DataFrame, exclude_images: list[str]) -> list[str]
 
 
 def feature_family(name: str) -> str:
-    """Feature family of a CellProfiler column.
-
-    Parameters
-    ----------
-    name : str
-        Feature name, e.g. `Intensity_MeanIntensity_DNA`.
-
-    Returns
-    -------
-    str
-        Family label; Zernike moments are separated from other shape features.
-    """
+    """Feature family of a CellProfiler column; Zernike moments are a separate family."""
     prefix = name.split("_")[0]
     if prefix == "AreaShape" and "Zernike" in name:
         return ZERNIKE_FAMILY
@@ -185,38 +107,14 @@ def feature_family(name: str) -> str:
 
 
 def feature_channels(name: str, channels: list[str]) -> list[str]:
-    """Channels named in a feature, in the order they appear.
-
-    Parameters
-    ----------
-    name : str
-        Feature name.
-    channels : list of str
-        Known channel names.
-
-    Returns
-    -------
-    list of str
-        Zero, one or two channel names.
-    """
+    """Channels named in a feature, in the order they appear."""
     padded = f"_{name}_"
     found = [(padded.find(f"_{ch}_"), ch) for ch in channels if f"_{ch}_" in padded]
     return [ch for _, ch in sorted(found)]
 
 
 def granularity_scale(name: str) -> int | None:
-    """Scale of a granularity feature.
-
-    Parameters
-    ----------
-    name : str
-        Feature name, e.g. `Granularity_3_Mito`.
-
-    Returns
-    -------
-    int or None
-        Scale, or None for other features.
-    """
+    """Scale of a granularity feature such as `Granularity_3_Mito`, else None."""
     parts = name.split("_")
     if parts[0] == "Granularity" and len(parts) > 1 and parts[1].isdigit():
         return int(parts[1])
@@ -224,20 +122,9 @@ def granularity_scale(name: str) -> int | None:
 
 
 def annotate_features(features: list[str], channels: list[str]) -> pd.DataFrame:
-    """Family, channel and granularity scale of each feature.
+    """Columns `feature`, `family`, `channel`, `channels` and `scale` for each feature.
 
-    Parameters
-    ----------
-    features : list of str
-        Feature names.
-    channels : list of str
-        Known channel names.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Columns `feature`, `family`, `channel` (single-channel families only,
-        otherwise None), `channels` (all channels joined by `-`) and `scale`.
+    `channel` is set only for single-channel families; `channels` joins all channels with `-`.
     """
     rows = []
     for f in features:
@@ -258,19 +145,7 @@ def annotate_features(features: list[str], channels: list[str]) -> pd.DataFrame:
 
 @dataclass
 class RobustScaler:
-    """Robust z-scoring fitted on reference data.
-
-    Attributes
-    ----------
-    features : list of str
-        Scaled features.
-    median : numpy.ndarray
-        Reference median per feature.
-    spread : numpy.ndarray
-        Reference 1.4826 * MAD per feature.
-    clip : float
-        Absolute bound applied after scaling.
-    """
+    """Robust z-scoring ((x - median) / (1.4826 * MAD), clipped to +-clip) fitted on reference data."""
 
     features: list[str]
     median: npt.NDArray
@@ -281,39 +156,13 @@ class RobustScaler:
     def fit(
         cls, reference: pd.DataFrame, features: list[str], clip: float
     ) -> RobustScaler:
-        """Fit on a reference table.
-
-        Parameters
-        ----------
-        reference : pandas.DataFrame
-            Reference object table.
-        features : list of str
-            Features to scale; each must have a non-zero MAD.
-        clip : float
-            Absolute bound applied after scaling.
-
-        Returns
-        -------
-        RobustScaler
-            The fitted scaler.
-        """
+        """Fit on a reference table; each feature must have a non-zero MAD."""
         values = reference[features].to_numpy(dtype=float)
         median = np.nanmedian(values, axis=0)
         spread = 1.4826 * np.nanmedian(np.abs(values - median), axis=0)
         return cls(features, median, spread, clip)
 
     def transform(self, table: pd.DataFrame) -> npt.NDArray:
-        """Scale a table.
-
-        Parameters
-        ----------
-        table : pandas.DataFrame
-            Object table with the scaler's features.
-
-        Returns
-        -------
-        numpy.ndarray
-            Robust z-scores, shape (objects, features); NaN stays NaN.
-        """
+        """Robust z-scores of a table, shape (objects, features); NaN stays NaN."""
         values = table[self.features].to_numpy(dtype=float)
         return np.clip((values - self.median) / self.spread, -self.clip, self.clip)

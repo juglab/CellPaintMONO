@@ -1,0 +1,24 @@
+# cpg0000 (and Broad profiling-recipe @ 3427898): the recipe's own environment.yml,
+# copied unchanged, plus pins for the packages pycytominer@36241269 leaves open
+# (requirements.txt: numpy>=1.16.5, scipy>=1.3.0, scikit-learn>=0.21.2, sqlalchemy>=1.3.6).
+# The pins are the newest releases before the commit date (2021-10-19) that support
+# Python 3.7; SQLAlchemy must stay < 1.4 for SingleCells' raw SQL calls.
+name: pycytominer-36241269
+channels:
+  - conda-forge
+  - plotly
+dependencies:
+  - conda-forge::python=3.7.1
+  - conda-forge::pandas=1.2.0
+  - conda-forge::pip=19.2.2
+  - conda-forge::pyyaml=5.3.1
+  - conda-forge::plotly=4.14.3
+  - plotly::python-kaleido=0.0.3
+  - conda-forge::numpy=1.21.2
+  - conda-forge::scipy=1.7.1
+  - conda-forge::scikit-learn=1.0
+  - conda-forge::sqlalchemy=1.3.24
+  - pip
+  - pip:
+      - https://github.com/cytomining/pycytominer/archive/36241269c4293c24484986568ca16b2d7eb9e808.zip
+  - conda-forge::procps-ng  # `ps`, needed by Nextflow for task metrics

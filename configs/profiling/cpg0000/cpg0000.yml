@@ -1,0 +1,33 @@
+# cpg0000 (JUMP pilot): the authors' recipe configs, unchanged, with every step switched on.
+#
+# The authors ran their steps in passes: aggregation first (it is `perform: false` in
+# config_compounds.yml because it had already run), then annotate + normalise per modality
+# (config_compounds/crispr/orf.yml), then feature selection over the whole batch
+# (config_compounds_crispr_orf_feature_select.yml). Their settings are identical across those
+# files apart from the perform flags and `annotate.external.file`; the external metadata file
+# of each plate is given in the profiling samplesheet instead.
+based_on: authors/config_compounds.yml
+aggregate:
+  perform: true
+  image_feature_categories: null  # see note at the end
+  method: mean                    # see note at the end
+  # The published databases hold blank measurements as the text 'nan', which the authors'
+  # per-well means counted as 0 (3 of 1,438 cells in BR00116991 A02 give 0.556066 x 1435/1438
+  # = 0.554906 = published). Copied here (decision 2026-12-13): blank counts as 0.
+  blank_as_zero: true
+feature_select:
+  perform: true
+feature_select_negcon:
+  perform: true
+
+# The authors' aggregate section lists image_feature_categories [Count, Intensity], but the
+# published aggregated profiles (e.g. BR00116991.csv.gz) hold no image features and no object
+# counts, and with this setting their own recipe stops on the published backend ("Some of the
+# input image features are not present in the image table": it has no Intensity image columns).
+# The aggregation they published was therefore made without image features; switched off here.
+#
+# The published aggregated profiles are per-well MEANS, not medians, although the config says
+# `method: median`: they are the file written by pycytominer's `collate` when it built the
+# SQLite backend (backend/<plate>/<plate>.csv; `collate` hardcodes aggregation_operation="mean").
+# E.g. BR00116991 well A01 Cells_AreaShape_Area is 4302.6 published, 4302.579 in the backend
+# CSV; over the 1,000 cells of that well the mean is 4302.579 and the median 3876.

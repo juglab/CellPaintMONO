@@ -1,0 +1,11 @@
+pipeline: test
+output_dir: profiles
+platemap_well_column: Metadata_well_position
+compartments: [cells, cytoplasm, nuclei]
+aggregate: {perform: true, plate_column: Metadata_Plate, well_column: Metadata_Well, method: median, fields: all}
+annotate: {perform: true, well_column: Metadata_Well, external: {perform: false}}
+normalize: {perform: false}
+normalize_negcon: {perform: true, method: mad_robustize, features: infer, mad_robustize_fudge_factor: 0, image_features: false}
+feature_select: {perform: false}
+feature_select_negcon: {perform: true, features: infer, level: batch, gct: false, image_features: false, operations: [variance_threshold]}
+options: {compression: gzip, float_format: "%.5g"}

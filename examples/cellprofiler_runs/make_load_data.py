@@ -1,20 +1,14 @@
-"""Write LoadData CSVs for the CellProfiler runs from a prediction-folder load_data file.
+"""Write LoadData CSVs for the CellProfiler runs from a prediction folder's load_data file.
 
-The prediction folders hold `load_data_with_illum{,_original}.csv` with `URL_<image>`
-columns (plain absolute paths). Their `URL_Illum*` columns point at deposited
-illumination functions and are dropped: every series computes its own (DECISIONS
-2026-11-23).
+Deposited `URL_Illum*` columns are dropped: every series computes its own illumination functions.
 
     illum:    all rows, image columns only            -> input of the illum pipeline
     analysis: all rows (or the first --rows) + Illum columns for every <plate>_Illum<name>.npy
               found in --illum_dir                    -> input of the analysis pipeline
 
---keep lists the image columns the pipelines use (examples/cellprofiler_pipelines/channels.json);
-the others (channels MicroSplit did not unmix) are left out, because LoadData loads every
-image column it is given. --float32 lists the float32 predicted channels: they are named
-<name>Float32 (after --rename), the input of the float32/ pipelines' ImageMath rescaling.
-
-Standard library only; runs with the Python inside the CellProfiler image.
+--keep lists the image columns the pipelines use (LoadData loads every image column it is given).
+--float32 lists the float32 predicted channels, renamed <name>Float32 for the float32/ pipelines.
+Standard library only.
 """
 
 import argparse

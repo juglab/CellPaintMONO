@@ -4,16 +4,8 @@
 #   examples/cellprofiler_runs/submit.sh <experiment> original --predictions TREE [--runs_root DIR] [--test]
 #   examples/cellprofiler_runs/submit.sh <experiment> <run> [--predictions TREE] [--runs_root DIR] [--test]
 #
-# A run is one series: `original` (the original images, run once per experiment) or a
-# prediction run (mmse, sample_0, ...; --predictions defaults to predictions_posterior/<run>).
-# Plan the original run first: a prediction run checks its tree's originals against it
-# (plan.py). Three Slurm arrays, each waiting for the previous one: illum (one task per
-# plate folder), analysis (one task per chunk of FOVs), merge (one task per plate folder).
-# Rerunning this script resubmits everything; finished tasks exit at once (DONE).
-# --test (with --test_wells N): small end-to-end test in its own --runs_root (plan.py).
-# Memory per step from plan/resources.env (sized from the first full run's sacct peaks);
-# time limits are about twice the longest task of that run (analysis 69 min, illum 26 min,
-# merge 30 min).
+# Plan the original run first. Submits three dependent Slurm arrays (illum, analysis, merge);
+# rerunning resubmits everything and finished tasks exit at once.
 # Environment: MAX_RUNNING (simultaneous analysis tasks, default 400), PARTITION (cpuq).
 
 set -euo pipefail

@@ -1,0 +1,36 @@
+name: pycytominer_annotate
+description: Add platemap and external metadata (recipe pipeline_annotate)
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Plate meta map
+  - profiles:
+      type: file
+      description: <plate>.csv.gz
+  - platemap:
+      type: file
+      description: Platemap (tab-separated)
+  - external:
+      type: file
+      description: Optional external metadata (tab-separated)
+  - config:
+      type: file
+      description: Recipe-style YAML
+output:
+  - profiles:
+      type: file
+      description: <plate>_augmented.csv.gz
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

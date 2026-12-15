@@ -1,14 +1,6 @@
-"""Replicate wells against all other wells, per feature.
+"""Replicate wells against the pooled other wells of their group, per feature.
 
-A replicate set is the wells that share a perturbation within one group (cell
-line, plate, ...). For each feature, every replicate well is compared with the
-pooled values of all other wells of its group ("rest"), in the reference and in
-the test run. Distances are Wasserstein-1 in units of the reference spread of the
-group, so original and test values are on the same scale.
-
-If replicates are closer to each other than to the rest, the perturbation has a
-visible effect on that feature; the `separation` ratio (W1 to rest / W1 between
-replicates) asks whether the test run keeps that effect.
+W1 in units of the group's reference spread; `separation` = W1 to rest / W1 between replicates.
 """
 
 from __future__ import annotations
@@ -42,18 +34,7 @@ IMAGE_NON_FEATURE_PREFIXES = (
 
 
 def is_image_feature(name: str) -> bool:
-    """Whether an `Image.csv` column is an image-level measurement.
-
-    Parameters
-    ----------
-    name : str
-        Column name, already accepted by `features.is_feature`.
-
-    Returns
-    -------
-    bool
-        False for timing, error and image geometry bookkeeping.
-    """
+    """Whether an `Image.csv` column is an image-level measurement (not timing, errors or geometry)."""
     return not name.startswith(IMAGE_NON_FEATURE_PREFIXES)
 
 
@@ -78,40 +59,10 @@ def well_table(
     metadata: str | Path | None = None,
     metadata_keys: dict[str, str] | None = None,
 ) -> pd.DataFrame:
-    """Group, replicate set and control flag of each well of a run.
+    """Columns `well_id`, `group`, `replicate_set` and `control` for each well of the run.
 
-    Parameters
-    ----------
-    image : pandas.DataFrame
-        `Image.csv` with a `well_id` column.
-    well_keys : list of str
-        `Image.csv` columns joined into `well_id`.
-    replicate_column : str
-        Column naming the perturbation; wells sharing it within a group are
-        replicates.
-    group_column : str or list of str or None
-        Column(s) of the group; with several columns a group is one combination
-        of their values, labelled by the values joined with spaces. One group
-        for all wells if None.
-    control_column : str or None
-        Boolean column marking control wells; ignored if absent.
-    metadata : str or pathlib.Path or None
-        CSV with one row per well (e.g. built from the plate maps). The columns
-        are read from `Image.csv` if None.
-    metadata_keys : dict of str to str or None
-        `Image.csv` well key to the matching CSV column. Keys absent from the
-        dict are expected under the same name in the CSV.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per well of the run with metadata: `well_id`, `group`,
-        `replicate_set`, `control`.
-
-    Raises
-    ------
-    ValueError
-        If a required column is missing.
+    Metadata comes from `metadata` (one row per well; `metadata_keys` maps `Image.csv` well keys
+    to its columns) or from `Image.csv` if None. Several group columns form one group per combination.
     """
     wells = image[[WELL_ID]].drop_duplicates()
     if metadata is None:
@@ -155,27 +106,9 @@ def choose_sets(
     min_replicates: int,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Replicate sets to analyse.
+    """Replicate sets with at least `min_replicates` wells: `group`, `replicate_set`, `n_wells`, `wells` (`;`-separated).
 
-    Parameters
-    ----------
-    wells : pandas.DataFrame
-        Output of `well_table`.
-    names : list of str or None
-        Perturbations to analyse in every group where they have enough wells.
-        If None, a random choice of non-control sets.
-    max_sets : int or None
-        Largest number of sets drawn when `names` is None; all if None.
-    min_replicates : int
-        Fewest wells for a set to be analysed.
-    rng : numpy.random.Generator
-        Random generator for the choice.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per set: `group`, `replicate_set`, `n_wells`, `wells`
-        (`;`-separated well ids).
+    The perturbations in `names`, or up to `max_sets` random non-control sets if None.
     """
     sets = (
         wells.groupby([GROUP, REPLICATE_SET], sort=True)
@@ -203,28 +136,7 @@ def set_distances(
     rest_wells: list[str],
     scale: float,
 ) -> pd.DataFrame:
-    """W1 of each replicate to the rest, and between replicate pairs.
-
-    Parameters
-    ----------
-    values : numpy.ndarray
-        Feature values of all objects (or images) of the group in one series.
-    well_ids : numpy.ndarray
-        Well id of each value.
-    replicate_wells : list of str
-        Wells of the replicate set.
-    rest_wells : list of str
-        All other wells of the group.
-    scale : float
-        Reference spread of the feature in the group; distances are divided by it.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Rows `kind` = "to_rest" (one per replicate well, `well_id`) and
-        "between_replicates" (one per pair, `well_id` = "a|b"), with `w1` and
-        `n_values` (values of the replicate well, or of both wells).
-    """
+    """W1 / `scale` of each replicate well to the rest ("to_rest") and between replicate pairs ("between_replicates")."""
     rest = values[np.isin(well_ids, rest_wells)]
     by_well = {w: values[well_ids == w] for w in replicate_wells}
     rows = []
@@ -240,19 +152,7 @@ def set_distances(
 
 
 def group_scale(values: npt.NDArray) -> float:
-    """Reference spread used as the distance unit, NaN if zero.
-
-    Parameters
-    ----------
-    values : numpy.ndarray
-        Reference values of the group.
-
-    Returns
-    -------
-    float
-        1.4826 * MAD, or the standard deviation if the MAD is zero (counts and
-        other discrete features), or NaN if both are zero.
-    """
+    """1.4826 * MAD of the group's reference values, the SD if the MAD is zero, NaN if both are zero."""
     spread = robust_spread(values)
     if not spread > 0:
         spread = float(np.nanstd(values))
@@ -260,21 +160,7 @@ def group_scale(values: npt.NDArray) -> float:
 
 
 def summarise(distances: pd.DataFrame) -> pd.DataFrame:
-    """Median distances per set, feature and series.
-
-    Parameters
-    ----------
-    distances : pandas.DataFrame
-        `replicate_distances` table.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Per `group`, `replicate_set`, `compartment`, `feature`, `series`:
-        `to_rest` and `between_replicates` (medians) and `separation` =
-        to_rest / between_replicates. Separation above 1: replicates resemble
-        each other more than the rest of the group.
-    """
+    """Median `to_rest` and `between_replicates` per set, feature and series, and `separation` = their ratio."""
     keys = [GROUP, REPLICATE_SET, "compartment", "feature", "series"]
     out = (
         distances.groupby([*keys, "kind"], sort=False)["w1"]

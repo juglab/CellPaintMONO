@@ -1,0 +1,21 @@
+# cpg0029 (alternate dyes): the authors' recipe config for Batch1, unchanged, except for the
+# aggregation, which the authors did not do with the recipe (aggregate.perform: false there).
+#
+# Aggregation: the published per-well profiles (<plate>.csv.gz) are the file written by
+# pycytominer's `collate` when it built each plate's SQLite backend. `collate` hardcodes
+# aggregation_operation="mean" and, by default, adds the image features of the categories
+# Granularity, Texture, ImageQuality and Threshold. Checked: BR00122250 well A01
+# Cells_AreaShape_Area is 2921.0 published; over its 3,121 cells in the published backend the
+# mean is 2921.05 and the median 2680; the published Image_ features are exactly those four
+# categories (Texture 1248, ImageQuality 126, Granularity 96, Threshold 8), plus the per-well
+# cell counts Metadata_Count_Cells / _Cytoplasm / _Nuclei, which newer pycytominer adds for the
+# category Count (sum over the well's fields; A01: 3121 = the number of cells). The authors'
+# notebooks use Metadata_Count_Cells for Fig 4B / 5B marker sizes and Supp Table 2.
+#
+# The other batches' configs (authors/config_batch*.yml) have the same pipeline settings as
+# Batch1 apart from perform flags and gct output (checked with a YAML diff).
+based_on: authors/config_batch1.yml
+aggregate:
+  perform: true
+  method: mean
+  image_feature_categories: [Count, Granularity, Texture, ImageQuality, Threshold]

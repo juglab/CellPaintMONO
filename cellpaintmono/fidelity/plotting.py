@@ -1,7 +1,6 @@
-"""Figures of a feature fidelity comparison.
+"""Figures of a feature fidelity comparison: one `plot_*` per `pipeline.run_*` step.
 
-Each `plot_*` function takes the tables returned by the matching `run_*` step in
-`pipeline` and returns a matplotlib figure. Reference = grey, test = blue.
+Reference grey, test blue.
 """
 
 from __future__ import annotations
@@ -56,17 +55,7 @@ def use_style() -> None:
 
 
 def save_figure(fig: plt.Figure, folder: str | Path, name: str) -> None:
-    """Save a figure as PDF and PNG.
-
-    Parameters
-    ----------
-    fig : matplotlib.figure.Figure
-        Figure to save.
-    folder : str or pathlib.Path
-        Output folder, created if needed.
-    name : str
-        File name without extension; may include a subfolder.
-    """
+    """Save a figure as PDF and PNG under `folder`; `name` may include a subfolder."""
     path = Path(folder) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
@@ -117,25 +106,7 @@ def plot_worked_example(
     values: dict[str, tuple[np.ndarray, np.ndarray]],
     labels: tuple[str, str] = ("original", "MicroSplit"),
 ) -> plt.Figure:
-    """Distributions and calibrated distances of example features on one image.
-
-    Parameters
-    ----------
-    worked : pandas.DataFrame
-        `worked_example` table.
-    null : pandas.DataFrame
-        `worked_example_null` table.
-    values : dict
-        Feature name to (reference, test) robust z-scores of the example image.
-    labels : tuple of str
-        Reference and test names.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One row per feature: histograms, then null distribution, observed
-        distance and distances to other wells.
-    """
+    """Per example feature: histograms on one image, then its shuffle null, observed distance and other-well distances."""
     use_style()
     n = len(worked)
     fig, axes = plt.subplots(n, 2, figsize=(9, 3 * n), squeeze=False)
@@ -186,28 +157,7 @@ def plot_segmentation(
     labels: tuple[str, str] = ("original", "MicroSplit"),
     max_shift: float = 15,
 ) -> plt.Figure:
-    """Object counts, centroid shifts and sizes of unmatched objects.
-
-    Parameters
-    ----------
-    per_image : pandas.DataFrame
-        `segmentation_per_image` table.
-    object_pairs : pandas.DataFrame
-        `object_pairs` table.
-    sizes : pandas.DataFrame
-        `primary_object_sizes` table.
-    primary : str
-        Primary compartment name.
-    labels : tuple of str
-        Reference and test names.
-    max_shift : float
-        Upper limit of the shift histogram, in pixels.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Panels a (counts), b (shifts), c (area ECDF).
-    """
+    """Panels: object counts per image, centroid shifts of matched objects, area ECDF of matched and unmatched objects."""
     use_style()
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.3))
     ax = axes[0]
@@ -299,28 +249,7 @@ def plot_agreement(
     highlight_channels: tuple[str, ...] = ("AGP", "Mito"),
     labels: tuple[str, str] = ("original", "MicroSplit"),
 ) -> plt.Figure:
-    """Per-cell agreement: example scatters, family heatmap, granularity by scale.
-
-    Parameters
-    ----------
-    per_feature : pandas.DataFrame
-        `agreement_per_feature` table.
-    family : pandas.DataFrame
-        `agreement_family` table.
-    examples : pandas.DataFrame
-        `agreement_examples` table.
-    granularity_compartment : str
-        Compartment of panel c.
-    highlight_channels : tuple of str
-        Channels drawn in blue in panel c.
-    labels : tuple of str
-        Reference and test names.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Panels a (scatters), b (heatmap), c (granularity).
-    """
+    """Panels: example scatters, median rho per family, and granularity rho by scale."""
     use_style()
     feats = list(
         dict.fromkeys(zip(examples["compartment"], examples["feature"], strict=True))
@@ -385,27 +314,7 @@ def plot_distortion(
     labels: tuple[str, str] = ("original", "MicroSplit"),
     seed: int = 0,
 ) -> plt.Figure:
-    """Distances against the noise floor and the well-to-well yardstick.
-
-    Parameters
-    ----------
-    per_feature : pandas.DataFrame
-        `distortion_per_feature` table.
-    well_channel : pandas.DataFrame
-        `distortion_well_channel` table.
-    multivariate : pandas.DataFrame
-        `multivariate_summary` table.
-    labels : tuple of str
-        Reference and test names.
-    seed : int
-        Seed of the horizontal jitter.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Panels a (per feature / noise), b (fraction of a well difference per
-        channel), c (multivariate excess over noise).
-    """
+    """Panels: per-feature distance / noise, fraction of a well difference per channel, multivariate excess over noise."""
     use_style()
     rng = np.random.default_rng(seed)
     fig = plt.figure(figsize=(11, 7))
@@ -508,28 +417,7 @@ def plot_profiles(
     well_labels: dict | None = None,
     labels: tuple[str, str] = ("original", "MicroSplit"),
 ) -> plt.Figure:
-    """Well profile retrieval and distance geometry.
-
-    Parameters
-    ----------
-    corr : pandas.DataFrame
-        `profile_correlation` table.
-    corr_offset : pandas.DataFrame
-        `profile_correlation_offset_removed` table.
-    distances : pandas.DataFrame
-        `profile_distances` table.
-    summary : pandas.DataFrame
-        `profile_summary` table.
-    well_labels : dict or None
-        Well id to display label.
-    labels : tuple of str
-        Reference and test names.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Panels a (as measured), b (offset removed), c (distance geometry).
-    """
+    """Panels: well-profile retrieval as measured and with the offset removed, and well-to-well distance geometry."""
     use_style()
     well_labels = well_labels or {}
     s = summary.iloc[0]
@@ -553,8 +441,7 @@ def plot_profiles(
             _box_best(ax, table)
             title += " (box = best match)"
         else:
-            # too many wells for labels and boxes; same well order on both axes,
-            # so a correct match lies on the diagonal
+            # too many wells to label; same order on both axes, so correct matches lie on the diagonal
             ax.set_xticks([])
             ax.set_yticks([])
             title += f"\n({n} wells; correct match = diagonal)"
@@ -592,26 +479,7 @@ def plot_spread(
     n_hist: int = 2,
     labels: tuple[str, str] = ("original", "MicroSplit"),
 ) -> plt.Figure:
-    """Loss of cell-to-cell spread and intensity shifts of matched cells.
-
-    Parameters
-    ----------
-    ratios : pandas.DataFrame
-        `spread_ratios` table.
-    values : pandas.DataFrame
-        `spread_values` table.
-    compartment : str
-        Compartment shown in panel a; must match `values`.
-    n_hist : int
-        Histograms for the channels with the lowest mean-intensity spread ratio.
-    labels : tuple of str
-        Reference and test names.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        Panel a (SD ratios) and one histogram panel per selected channel.
-    """
+    """SD ratios per channel and histograms of the `n_hist` channels that lose the most spread."""
     use_style()
     r = ratios[ratios["compartment"] == compartment].reset_index(drop=True)
     worst = list(r.nsmallest(n_hist, "sd_ratio_MeanIntensity")["channel"])
@@ -689,37 +557,10 @@ def plot_replicates(
     n_bins: int = 40,
     min_hist_values: int = 20,
 ) -> plt.Figure:
-    """Histograms of each replicate well over the pooled rest of its group.
+    """Histograms of each replicate well over the pooled rest of its group, one row per feature.
 
-    Parameters
-    ----------
-    title : str
-        Figure title (group and perturbation).
-    replicate_wells : list of str
-        Wells of the replicate set.
-    rest_wells : list of str
-        All other wells of the group.
-    values : dict
-        `Compartment:Feature` to {"ref", "test"} tables with `well_id` and
-        `value` (from `pipeline.replicate_values`).
-    summary : pandas.DataFrame
-        Rows of the `replicate_summary` table for this set.
-    well_labels : dict or None
-        Well id to display label.
-    labels : tuple of str
-        Reference and test names.
-    n_bins : int
-        Bins per histogram, shared by both series of a feature.
-    min_hist_values : int
-        A replicate well with fewer values (e.g. images of a well) is drawn as
-        ticks instead of a histogram.
-
-    Returns
-    -------
-    matplotlib.figure.Figure
-        One row per feature; columns reference and test. Filled grey: the rest
-        of the group; one colour per replicate well, the same in both columns.
-        Values beyond the 0.5 to 99.5 percentile range fall in the edge bins.
+    `values` maps `Compartment:Feature` to {"ref", "test"} tables from `pipeline.replicate_values`.
+    Wells with fewer than `min_hist_values` values are drawn as ticks; out-of-range values fall in the edge bins.
     """
     use_style()
     well_labels = well_labels or {}

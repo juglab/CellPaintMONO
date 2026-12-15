@@ -1,0 +1,19 @@
+# cpg0036 (paper: pycytominer 0.2.0, Python 3.9.16) and possibly cpg0039 (environment.yml of
+# scripts_notebooks_fossa says 0.2.0; its requirements.txt says 1.0.1: the A2 check decides).
+# Versions of the other packages: the user's `eu_os_paper` environment, which reproduced the
+# paper's 492 cross-site features; pyod 1.0.9 for the HBOS cell filter (paper methods).
+# SQLAlchemy is kept below 2.0 for pycytominer 0.2.0's SingleCells.
+name: pycytominer-0.2.0
+channels:
+  - conda-forge
+dependencies:
+  - conda-forge::python=3.9.16
+  - conda-forge::pandas=1.5.2
+  - conda-forge::numpy=1.23.5
+  - conda-forge::scipy=1.8.1
+  - conda-forge::scikit-learn=1.2.0
+  - conda-forge::pyyaml
+  - conda-forge::sqlalchemy=1.4.46
+  - conda-forge::pycytominer=0.2.0
+  - conda-forge::pyod=1.0.9
+  - conda-forge::procps-ng  # `ps`, needed by Nextflow for task metrics

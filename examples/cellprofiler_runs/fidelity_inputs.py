@@ -1,10 +1,6 @@
-"""Feature fidelity inputs of one prediction run against the original run.
+"""Feature fidelity inputs of one prediction run (mmse, sample_0, ...) against the original run.
 
-Dataset comparison: the MicroSplit predictions of one run (mmse, sample_0, ...) against
-the original images (run `original`, shared by every prediction run; see plan.py).
-
-A fidelity group is a set of plate folders run with the same analysis pipeline that
-are compared together (CP-RUN-1):
+A fidelity group is a set of plate folders analysed with the same pipeline and compared together:
 
     cpg0000  design x cell line   gene_subset_A549, gene_subset_U2OS, random_wells_...
     cpg0029  one plate each       chromalive, mitobrilliant, phalloidin_400ls, ...
@@ -14,46 +10,15 @@ are compared together (CP-RUN-1):
     python fidelity_inputs.py plan <run>                  # configs + groups.tsv (login node)
     python fidelity_inputs.py merge <run> <group index>   # merge one group (Slurm array task)
 
-`plan` pairs the plate folders of <runs_root>/original/<experiment>/plan/units.tsv and
-<runs_root>/<run>/<experiment>/plan/units.tsv (experiments without both plans are left
-out). A group is planned only when every one of its plate folders is merged (merged/DONE)
-in both runs, so the original side of a group is the same for every prediction run. It
-writes <runs_root>/<run>/fidelity/groups.tsv and one config per group to
-<runs_root>/<run>/fidelity/configs/<experiment>/<group>.yaml, with outputs in
-<fidelity_root>/<run>/<experiment>/<group>/. --fidelity_root defaults to
-/project/cell_paint_mono/fidelity/dataset for the real runs root and to
-<runs_root>/../fidelity/dataset for any other (a test root never writes to the real one).
+`plan` writes <runs_root>/<run>/fidelity/groups.tsv and one config per group whose plate folders
+are merged in both runs. Outputs go to <fidelity_root>/<run>/<experiment>/<group>/; --fidelity_root
+defaults to /project/cell_paint_mono/fidelity/dataset for the real runs root, else
+<runs_root>/../fidelity/dataset. The yardstick depends only on the originals and is shared at
+<fidelity_root>/yardstick/<experiment>/<group>/.
 
-The well-to-well yardstick (original cells of two different wells) depends only on the
-original run, so it is computed once per group and shared by every prediction run:
-<fidelity_root>/yardstick/<experiment>/<group>/, from MAX_WELL_PAIRS randomly chosen
-well pairs (the same number for every group, so every yardstick is about equally
-precise; all pairs if a group has fewer), in YARDSTICK_PARTS parts that run as a Slurm
-array (submit_fidelity.sh). A test run (plan.py --test) uses TEST_YARDSTICK_PARTS parts.
-
-`merge` combines the per-plate merged exports of a group into
-<runs_root>/<run>/<experiment>/fidelity_inputs/<group>/ for the predictions and
-<runs_root>/original/<experiment>/fidelity_inputs/<group>/ for the originals. The original
-inputs are merged once and reused by every prediction run (a file lock keeps concurrent
-merges of two runs from writing them at the same time; the DONE file lists the plate
-folders and a reuse with other folders is refused). The merge adds what the fidelity
-code needs:
-
-- Cells.Parent_Nuclei for cpg0036, whose Cells table has no nucleus column. FilterObjects
-  makes Nuclei and Cells together (CellsIncludingEdges as additional object), so cell k
-  belongs to nucleus k; Cytoplasm agrees (Parent_Cells == Parent_Nuclei). Checked: same
-  object numbers in both tables. (Parent_CellsIncludingEdges is not used: CellProfiler
-  writes 0 there for the odd cell.)
-- Metadata_Plate for cpg0036 set to the plate folder name (e.g. FMP_HepG2_B1001_R1):
-  the four sites all name their plates B1001_R1..R4, so FOVs of different sites would
-  share keys.
-- Metadata_control (True for wells with a Metadata_control_type, e.g. negcon), so
-  control wells are not drawn as replicate sets.
-
-FOVs in EXCLUDE_FOVS are left out of both series before merging (the images and their
-objects), so every prediction run and the original compare the same FOVs.
-
-Only the compartments compared by the fidelity analysis are written.
+`merge` combines a group's per-plate exports into fidelity_inputs/<group>/ of each run (the
+original inputs once, under a file lock), drops EXCLUDE_FOVS, and adds Metadata_control and, for
+cpg0036, Cells.Parent_Nuclei and a unique Metadata_Plate.
 """
 
 import argparse
@@ -67,16 +32,12 @@ RUNS = Path("/project/cell_paint_mono/cellprofiler_runs")
 FIDELITY_OUT = Path("/project/cell_paint_mono/fidelity/dataset")
 ORIGINAL_RUN = "original"
 YARDSTICK = "yardstick"  # <fidelity_root>/yardstick/<experiment>/<group>/
-MAX_WELL_PAIRS = 1000  # well pairs of each group's yardstick (decided 2026-12-01)
+MAX_WELL_PAIRS = 1000  # well pairs of each group's yardstick
 YARDSTICK_PARTS = 20  # at most 50 pairs per part: about 2 h for a full cpg0029 group
 TEST_YARDSTICK_PARTS = 2  # a test group has 4 wells, 6 pairs
 COMPARTMENTS = ["Nuclei", "Cells", "Cytoplasm"]
 SERIES = ("original", "microsplit")
-# FOVs left out of the fidelity inputs of every run and the originals: (experiment, plate
-# folder name, well, site). Each is also skipped by CellProfiler in some runs (plan.py
-# EXCLUDE_FOVS); the list of excluded FOVs with reasons is cellpaintmono-hub
-# experiments/excluded_fovs.csv. The 5 empty cpg0029 FOVs are not here: they are already
-# missing from the LoadData files of both series.
+# FOVs left out of every run and the originals: (experiment, plate folder, well, site); see plan.py.
 EXCLUDE_FOVS = {
     ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "I07", "3"),  # empty field
     ("cpg0000", "BR00116995__2020-11-06T02_41_05-Measurement1", "C03", "7"),  # empty field
@@ -101,10 +62,8 @@ def cells_features(channels, extra=()):
             + ["Cells:Intensity_MeanIntensity_" + c for c in channels] + list(extra))
 
 
-# Channels: the ones MicroSplit predicted. The others (brightfield, phase, 647) are
-# the same raw images in both series, so their features are excluded. A list, or a
-# function of the group's analysis pipeline path (cpg0029: each batch stains other
-# channels; the predicted channels of examples/cellprofiler_pipelines/channels.json without "Orig").
+# Channels MicroSplit predicted (other channels are identical raw images in both series).
+# cpg0029 batches stain different channels, so its list depends on the pipeline path.
 CPG0029_CHANNELS = {
     "2023_05_15_Batch1": ["DNA", "ER", "RNA", "AGP", "Mito"],          # standard_cp, mitobrilliant
     "2023_05_17_Batch2": ["DNA", "ER", "RNA", "GP", "Mito", "Actin"],  # phalloidin_400ls
@@ -284,9 +243,7 @@ def add_columns(export, exp):
 
 
 def drop_excluded(export, exp, plate):
-    """Remove the FOVs of EXCLUDE_FOVS (images and their objects) from one plate export.
-
-    Returns the export and the (well, site) pairs removed."""
+    """Remove the EXCLUDE_FOVS images and their objects from one plate export; also return the removed (well, site) pairs."""
     wanted = {(well, site) for e, p, well, site in EXCLUDE_FOVS if e == exp and p == plate}
     if not wanted:
         return export, []

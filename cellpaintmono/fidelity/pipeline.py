@@ -1,8 +1,6 @@
 """Analysis steps of a feature fidelity comparison.
 
-`prepare` loads both runs once; each `run_*` function computes the tables of one
-analysis and returns them by name. The numbered scripts in `scripts/fidelity/`
-call these functions and write the tables and figures.
+`prepare` loads both runs once; each `run_*` function returns the tables of one analysis by name.
 """
 
 from __future__ import annotations
@@ -66,9 +64,8 @@ from .spread import spread_ratios
 
 logger = logging.getLogger(__name__)
 UNIVARIATE_DISTORTION_FAMILIES = ("Intensity", "Granularity", "Radial distrib.")
-# Seeds of the random streams of the per-image steps (the yardstick has its own,
-# see yardstick.py): each step's draws are independent of the others'.
 TABLE_INDEX = "_tables.json"  # which tables were written with their index
+# Random stream ids of the per-image steps (the yardstick has its own).
 STREAM_IMAGES = 10
 STREAM_MULTIVARIATE_IMAGES = 11
 STREAM_WORKED_EXAMPLE = 12
@@ -76,33 +73,12 @@ STREAM_WORKED_EXAMPLE = 12
 
 @dataclass
 class FidelityData:
-    """Both runs, aligned and prepared for every analysis.
+    """Both runs, aligned to their shared images and prepared for every analysis.
 
-    Attributes
-    ----------
-    config : FidelityConfig
-        The configuration.
-    reference : CellProfilerRun
-        Reference run, restricted to shared images.
-    test : CellProfilerRun
-        Test run, restricted to shared images.
-    image_ids : list of str
-        Shared images in reference order.
-    reference_images : list of str
-        Every image of the reference run (the yardstick uses all of them).
-    channels : list of str
-        Channel names.
-    features : dict of str to list of str
-        Per compartment: all features (per-object agreement).
-    distance_features : dict of str to list of str
-        Per compartment: features with non-zero reference MAD and few missing
-        values (distances and profiles), chosen from the reference alone.
-    scalers : dict of str to RobustScaler
-        Per compartment: robust scaling fitted on the reference.
-    object_pairs : dict of str to pandas.DataFrame
-        Per compartment: pairs from independent centroid matching.
-    paired_objects : dict of str to pandas.DataFrame
-        Per compartment: pairs derived from the matched primary objects.
+    `reference_images` lists every reference image (the yardstick uses all of them);
+    `distance_features` and `scalers` are chosen and fitted on the reference alone;
+    `object_pairs` come from independent centroid matching and `paired_objects` from
+    the matched primary objects.
     """
 
     config: FidelityConfig
@@ -118,38 +94,12 @@ class FidelityData:
     paired_objects: dict[str, pd.DataFrame]
 
     def z(self, compartment: str, series: str) -> npt.NDArray:
-        """Robust z-scores of one compartment and series.
-
-        Parameters
-        ----------
-        compartment : str
-            Compartment name.
-        series : {"ref", "test"}
-            Which run.
-
-        Returns
-        -------
-        numpy.ndarray
-            Shape (objects, distance features).
-        """
+        """Robust z-scores of the distance features of one compartment; `series` is "ref" or "test"."""
         run = self.reference if series == "ref" else self.test
         return self.scalers[compartment].transform(run.objects[compartment])
 
     def annotations(self, compartment: str, distance: bool = False) -> pd.DataFrame:
-        """Family and channel of each feature of a compartment.
-
-        Parameters
-        ----------
-        compartment : str
-            Compartment name.
-        distance : bool
-            Annotate the distance features instead of all features.
-
-        Returns
-        -------
-        pandas.DataFrame
-            Output of `annotate_features` with a `compartment` column.
-        """
+        """Family and channel of each feature (distance features if `distance`), with a `compartment` column."""
         feats = (self.distance_features if distance else self.features)[compartment]
         out = annotate_features(feats, self.channels)
         out.insert(0, "compartment", compartment)
@@ -157,18 +107,7 @@ class FidelityData:
 
 
 def prepare(config: FidelityConfig) -> FidelityData:
-    """Load both runs, select features and match objects.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-
-    Returns
-    -------
-    FidelityData
-        Everything the analysis steps need.
-    """
+    """Load both runs, select features and match objects."""
     load = {
         "compartments": config.compartments,
         "image_keys": config.image_keys,
@@ -191,8 +130,7 @@ def prepare(config: FidelityConfig) -> FidelityData:
         )
         for comp in config.compartments
     }
-    # Distance features and scaling come from the reference alone, so that the
-    # shared yardstick is the same for every test run.
+    # From the reference alone, so the shared yardstick is the same for every test run.
     distance_features, scalers = ystick.reference_features(reference, config)
     for comp, feats in distance_features.items():
         tst = test.objects[comp]
@@ -211,8 +149,7 @@ def prepare(config: FidelityConfig) -> FidelityData:
             image_ids,
         )
         for comp in config.compartments
-        # The primary compartment must have centroids; others are matched
-        # independently (for the segmentation figure) only if they have them.
+        # Non-primary compartments are matched independently only if they have centroids.
         if comp == primary
         or all(
             c in t
@@ -247,20 +184,7 @@ def prepare(config: FidelityConfig) -> FidelityData:
 
 
 def run_segmentation(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Object counts, matching and sizes of matched and unmatched objects.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `segmentation_per_image`, `object_pairs` (independent centroid matches
-        of every compartment) and `primary_object_sizes` (area and match status
-        of every primary object).
-    """
+    """Tables `segmentation_per_image`, `object_pairs` and `primary_object_sizes`."""
     primary = data.config.primary_compartment
     pairs = data.object_pairs[primary]
     per_image = segmentation_summary(data.reference, data.test, pairs, primary)
@@ -304,20 +228,7 @@ def _split_feature(entry: str) -> tuple[str, str]:
 
 
 def run_agreement(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Spearman correlation per feature over matched objects.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `agreement_per_feature`, `agreement_family` (median rho per family and
-        compartment) and `agreement_examples` (paired values of the example
-        features, long format).
-    """
+    """Tables `agreement_per_feature`, `agreement_family` and `agreement_examples` (Spearman rho over matched objects)."""
     tables = []
     for comp in data.config.compartments:
         ref, tst = _paired(data, comp, data.features[comp])
@@ -353,24 +264,7 @@ def run_agreement(data: FidelityData) -> dict[str, pd.DataFrame]:
 
 
 def yardstick_for(data: FidelityData) -> ystick.Yardstick:
-    """The saved yardstick of the reference run (missing parts are computed).
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    yardstick.Yardstick
-        The yardstick.
-
-    Raises
-    ------
-    ValueError
-        If the test run lacks reference images: the yardstick uses every
-        reference image, so the scaling would differ.
-    """
+    """The saved yardstick of the reference run, computing missing parts; raises if the test run lacks reference images."""
     if data.image_ids != data.reference_images:
         missing = sorted(set(data.reference_images) - set(data.image_ids))
         raise ValueError(
@@ -387,26 +281,7 @@ def yardstick_for(data: FidelityData) -> ystick.Yardstick:
 
 
 def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Calibrated per-feature and multivariate distances.
-
-    The well-to-well yardstick is read from the saved yardstick of the
-    reference run (`yardstick.py`). The detailed numbers behind the tables are
-    saved to `<output_dir>/raw/` (`save_raw`).
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `distortion_per_feature`, `distortion_noise_family` (median distance /
-        noise per family), `distortion_well_channel` (median fraction of a well
-        difference per channel, intensity, granularity and radial features),
-        `multivariate_per_image`, `multivariate_well_pairs`,
-        `multivariate_summary`, `worked_example` and `worked_example_null`.
-    """
+    """Calibrated per-feature and multivariate distance tables; detailed numbers go to `raw/distances.npz`."""
     cfg = data.config
     yard = yardstick_for(data)
     pairs = yard.pairs
@@ -502,23 +377,7 @@ def run_distances(data: FidelityData) -> dict[str, pd.DataFrame]:
 
 
 def save_raw(arrays: dict[str, npt.NDArray], path: Path) -> None:
-    """Save the detailed numbers of a step (compressed `.npz`).
-
-    `distances.npz` holds, per compartment (`<compartment>/<name>`): the
-    distance features (`features`), the reference vs test distance of every
-    image and feature (`distance`), the mean and standard deviation of its
-    shuffle distances (`noise`, `noise_sd`), and every multivariate shuffle
-    distance (`mv_null`, one row per image of `mv_image_ids`); plus the image
-    order (`image_ids`) and the folder of the yardstick used
-    (`yardstick_dir`, whose `part_*.npz` hold the same numbers per well pair).
-
-    Parameters
-    ----------
-    arrays : dict of str to numpy.ndarray
-        Arrays by name.
-    path : pathlib.Path
-        Output file, written atomically.
-    """
+    """Write arrays to a compressed `.npz` atomically (keys `<compartment>/<name>`)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
     with open(tmp, "wb") as handle:
@@ -575,23 +434,7 @@ def _worked_example(
 def distortion_by_channel(
     per_feature: pd.DataFrame, compartments: list[str], channels: list[str]
 ) -> pd.DataFrame:
-    """Median fraction of a well difference per channel and compartment.
-
-    Parameters
-    ----------
-    per_feature : pandas.DataFrame
-        `distortion_per_feature` table.
-    compartments : list of str
-        Column order.
-    channels : list of str
-        Row order.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Channels as rows, compartments as columns; intensity, granularity and
-        radial distribution features only.
-    """
+    """Median fraction of a well difference per channel (rows) and compartment, univariate families only."""
     sub = per_feature[per_feature["family"].isin(UNIVARIATE_DISTORTION_FAMILIES)]
     return family_table(
         sub.dropna(subset=["channel"]),
@@ -605,24 +448,7 @@ def distortion_by_channel(
 def multivariate_summary(
     per_image: pd.DataFrame, well_pairs: pd.DataFrame, compartments: list[str]
 ) -> pd.DataFrame:
-    """Multivariate distances above the noise floor per compartment.
-
-    Parameters
-    ----------
-    per_image : pandas.DataFrame
-        `multivariate_per_image` table.
-    well_pairs : pandas.DataFrame
-        `multivariate_well_pairs` table.
-    compartments : list of str
-        Row order.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Per compartment: mean distance, noise and ratio, mean excess over the
-        noise floor for reference vs test and for well pairs, their ratio, and
-        the number of images with p < 0.05.
-    """
+    """Per compartment: mean multivariate distance, noise, excess over noise, well excess and significant images."""
     img = per_image.assign(excess=per_image["distance"] - per_image["noise"])
     wp = well_pairs.assign(excess=well_pairs["distance"] - well_pairs["noise"])
     out = pd.DataFrame(
@@ -646,22 +472,9 @@ def multivariate_summary(
 
 
 def run_profiles(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Well profiles: identity retrieval before and after offset removal.
+    """Tables of well-profile retrieval before and after offset removal.
 
-    Profiles are the median robust z-score of every distance feature of every
-    compartment over the cells of a well, standardised across wells with the
-    reference mean and SD.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `profile_correlation`, `profile_correlation_offset_removed`,
-        `profile_distances` and `profile_summary`.
+    Profiles are per-well medians of robust z, standardised with the reference mean and SD.
     """
     ref_parts, test_parts = [], []
     for comp in data.config.compartments:
@@ -701,20 +514,7 @@ def run_profiles(data: FidelityData) -> dict[str, pd.DataFrame]:
 
 
 def run_spread(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Spread ratios and intensity shifts of matched objects.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `spread_ratios` (per compartment and channel) and `spread_values`
-        (mean intensity of every matched object in the spread compartment,
-        long format).
-    """
+    """Tables `spread_ratios` (per compartment and channel) and `spread_values` (mean intensities, long format)."""
     ratios, values = [], []
     for comp in data.config.compartments:
         feats = [
@@ -746,19 +546,7 @@ def run_spread(data: FidelityData) -> dict[str, pd.DataFrame]:
 
 
 def replicate_wells(data: FidelityData) -> pd.DataFrame | None:
-    """Group, replicate set and control flag of each well.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    pandas.DataFrame or None
-        Output of `replicates.well_table`; None if no metadata is configured
-        and `Image.csv` has no replicate column.
-    """
+    """Group, replicate set and control flag of each well; None without replicate metadata."""
     cfg = data.config
     image = data.reference.image
     if cfg.replicate_metadata is None and cfg.replicate_column not in image:
@@ -781,22 +569,7 @@ def replicate_wells(data: FidelityData) -> pd.DataFrame | None:
 
 
 def replicate_values(data: FidelityData, entry: str) -> dict[str, pd.DataFrame] | None:
-    """Values of one feature in both runs, with the well of each value.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-    entry : str
-        `Compartment:Feature`, or `Image:Feature` for `Image.csv`.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame or None
-        "ref" and "test" tables with `well_id` and `value` (one row per object,
-        or per image); None if the feature is not a numeric measurement of
-        both runs.
-    """
+    """Per-well values of `Compartment:Feature` (or `Image:Feature`) in both runs; None if not a numeric measurement."""
     comp, feature = _split_feature(entry)
     tables = {}
     for series, run in (("ref", data.reference), ("test", data.test)):
@@ -821,21 +594,7 @@ def replicate_values(data: FidelityData, entry: str) -> dict[str, pd.DataFrame] 
 
 
 def run_replicates(data: FidelityData) -> dict[str, pd.DataFrame]:
-    """Replicate wells against all other wells of their group, per feature.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        `replicate_sets` (sets analysed), `replicate_distances` (W1 of each
-        replicate to the rest and between replicates, per feature and series,
-        in units of the reference spread of the group) and `replicate_summary`
-        (medians and separation). Empty if no replicate metadata is available.
-    """
+    """Tables `replicate_sets`, `replicate_distances` and `replicate_summary`; empty without replicate metadata."""
     cfg = data.config
     wells = replicate_wells(data)
     if wells is None:
@@ -900,15 +659,7 @@ def run_replicates(data: FidelityData) -> dict[str, pd.DataFrame]:
 
 
 def write_tables(tables: dict[str, pd.DataFrame], folder: str | Path) -> None:
-    """Write tables as CSV files named after their keys.
-
-    Parameters
-    ----------
-    tables : dict of str to pandas.DataFrame
-        Tables to write.
-    folder : str or pathlib.Path
-        Output folder, created if needed.
-    """
+    """Write tables as `<name>.csv` and record in the index whether each kept its index."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     manifest_path = folder / TABLE_INDEX
@@ -921,23 +672,7 @@ def write_tables(tables: dict[str, pd.DataFrame], folder: str | Path) -> None:
 
 
 def read_tables(folder: str | Path) -> dict[str, pd.DataFrame]:
-    """Read the tables written by `write_tables`, with their index restored.
-
-    Parameters
-    ----------
-    folder : str or pathlib.Path
-        Table folder.
-
-    Returns
-    -------
-    dict of str to pandas.DataFrame
-        Tables by name.
-
-    Raises
-    ------
-    FileNotFoundError
-        If the folder has no table index (written by older versions).
-    """
+    """Read the tables written by `write_tables`, with their index restored."""
     folder = Path(folder)
     manifest_path = folder / TABLE_INDEX
     if not manifest_path.exists():
@@ -946,8 +681,7 @@ def read_tables(folder: str | Path) -> dict[str, pd.DataFrame]:
             "analysis steps again"
         )
     manifest = json.loads(manifest_path.read_text())
-    # Only empty cells are missing values: worked_example_null has the text "null",
-    # which pandas would read as missing by default. Floats are read back exactly.
+    # worked_example_null holds the text "null", which pandas would read as missing.
     return {
         name: pd.read_csv(
             folder / f"{name}.csv",
@@ -964,20 +698,7 @@ def read_tables(folder: str | Path) -> dict[str, pd.DataFrame]:
 def worked_example_values(
     data: FidelityData, worked: pd.DataFrame
 ) -> dict[str, tuple[npt.NDArray, npt.NDArray]]:
-    """Robust z-scores of the worked example features on the example image.
-
-    Parameters
-    ----------
-    data : FidelityData
-        Prepared data.
-    worked : pandas.DataFrame
-        `worked_example` table.
-
-    Returns
-    -------
-    dict
-        Feature name to (reference, test) values.
-    """
+    """Feature name to (reference, test) robust z of the worked example image."""
     out = {}
     for row in worked.itertuples():
         j = data.distance_features[row.compartment].index(row.feature)

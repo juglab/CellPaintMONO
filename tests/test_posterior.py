@@ -9,11 +9,7 @@ from cellpaintmono.fidelity.features import annotate_features
 
 
 def simulate(sigma_true, sigma_model, n=20000, k=5, seed=0):
-    """Cells whose original is one more draw from the posterior (if calibrated).
-
-    Each cell has a posterior centre c; the original is c + noise of SD
-    `sigma_true`, the K samples c + noise of SD `sigma_model`, mmse = c.
-    """
+    """Simulated cells: centre c, original c + N(0, sigma_true), K samples c + N(0, sigma_model), mmse = c."""
     rng = np.random.default_rng(seed)
     c = rng.normal(size=(n, 2))
     o = c + rng.normal(scale=sigma_true, size=(n, 2))

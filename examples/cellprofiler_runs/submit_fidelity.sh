@@ -4,28 +4,9 @@
 #
 #   examples/cellprofiler_runs/submit_fidelity.sh <run> [group index ...]
 #
-# Writes the group plan and configs (fidelity_inputs.py plan <run>), then submits:
-#
-# 1. merge: one array task per group (the group's plate exports into one export per run;
-#    the original run's are merged once and shared by every prediction run).
-# 2. yardstick: per group, one array of yardstick_parts tasks (scripts/fidelity/yardstick.py):
-#    the well-to-well yardstick from the original cells only, shared by every prediction
-#    run. It is submitted once: a group whose yardstick is DONE, or already queued by
-#    another run (job id in <yardstick>/SUBMITTED, still in squeue), is not submitted again
-#    and that job is waited for instead.
-# 3. fidelity: one job per group (scripts/fidelity/run_all.py on its config), after the
-#    group's merge task and yardstick. It reads the saved yardstick, and skips a group
-#    whose outputs are DONE.
-#
-# Without group indices every group runs; with indices (see <runs_root>/<run>/fidelity/groups.tsv)
-# only those. Jobs whose dependency fails are cancelled (--kill-on-invalid-dep), so running
-# this script again resubmits only what is missing (merges, yardstick parts and groups that
-# are done are skipped).
-# Fidelity outputs: /project/cell_paint_mono/fidelity/dataset/<run>/ for the real runs root,
-# <RUNS_ROOT>/../fidelity/dataset/<run>/ for any other (fidelity_inputs.py); yardsticks in
-# the yardstick/ folder next to them.
-# Resources from the first full run (sacct, 2026-11-26): merge peak 26 G / 50 min; fidelity
-# peak 25 G, about one CPU busy (the steps are single-threaded).
+# Plans the groups, then submits per group: merge, the shared yardstick (once across runs; a
+# DONE or still-queued yardstick is reused) and the fidelity analysis. Group indices are rows of
+# <runs_root>/<run>/fidelity/groups.tsv (default: all). Rerunning resubmits only what is missing.
 # Environment: RUNS_ROOT (/project/cell_paint_mono/cellprofiler_runs), PARTITION (cpuq),
 # FID_MEM (40G), FID_CPUS (1), FID_TIME (24:00:00), YARD_MEM (40G), YARD_TIME (12:00:00).
 

@@ -16,16 +16,12 @@ def fovTable(fovs, channels) {
 
 /*
  * Environment for CellProfiler tasks.
- * JAVA_HOME: the biocontainers image does not run conda activation scripts, so it is
- * unset and libjvm.so is not found. HOME: a task-local home keeps CellProfiler and
- * scikit-image caches writable and ignores the user's CellProfiler preferences.
- * TMPDIR: clusters may point it to a job folder (e.g. /localscratch/<job>) that is
- * not mounted in the container. PYTHONNOUSERSITE: packages in the user's
- * ~/.local must not shadow those of the image.
- * NPY_DISABLE_CPU_FEATURES: NumPy 1.26 sorts with AVX-512 code where the CPU has
- * it, which orders equal values differently. CellProfiler breaks ties by sort
- * order in Location_MaxIntensity_* and in the centers of RadialDistribution, so
- * without this these measurements depend on the node a task runs on.
+ * JAVA_HOME: the image skips conda activation, so libjvm.so is not found otherwise.
+ * HOME: task-local, for writable caches and no user CellProfiler preferences.
+ * TMPDIR: the cluster's job folder may not be mounted in the container.
+ * PYTHONNOUSERSITE: ~/.local packages must not shadow the image's.
+ * NPY_DISABLE_CPU_FEATURES: AVX-512 sorting orders ties differently, which changes
+ * Location_MaxIntensity_* and RadialDistribution centres between nodes.
  */
 def cellprofilerEnv() {
     return [
@@ -53,10 +49,8 @@ def cellprofilerVersions(process, container) {
 }
 
 /*
- * Runs a command in the repository's uv environment, which must be created
- * beforehand with `uv sync --locked`. Fails if uv.lock does not match
- * pyproject.toml. Tasks never sync the environment themselves: concurrent syncs
- * of one shared .venv can reinstall the package while another task imports it.
+ * Runs a command in the repository's uv environment (create it first with `uv sync --locked`).
+ * Tasks never sync it themselves: concurrent syncs of the shared .venv break running imports.
  */
 def uvRun(project) {
     return "uv lock --check --project '${project}' && uv run --no-sync --project '${project}'"

@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""
-Combine channels for MicroSplit input.
-MUST be run in microsplit conda environment.
-"""
+"""Combine channels into one MicroSplit input image. Run in the microsplit conda environment."""
 
 import argparse
 import yaml
@@ -31,7 +28,6 @@ def combine_channels(
 
         processed[channel] = img
 
-    # Equal weighting
     weight = 1.0 / len(channels_to_combine)
     combined = sum(processed[ch] * weight for ch in channels_to_combine)
 
@@ -58,7 +54,6 @@ def main():
     output_dir = Path(config["output_dir"])
     channels = config["channels"]
 
-    # Load channel images
     channel_images = {}
     for channel in channels:
         img_path = input_dir / channel / f"{sample_id}.tif"
@@ -67,16 +62,13 @@ def main():
             return 1
         channel_images[channel] = tifffile.imread(img_path)
 
-    # Combine
     combined, stats = combine_channels(
         channel_images, channels, normalize=config.get("normalize", True)
     )
 
-    # Save combined image
     output_path = output_dir / f"{sample_id}.tif"
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Convert to uint16
     if combined.dtype != np.uint16:
         combined_scaled = (combined * 65535).astype(np.uint16)
     else:
@@ -84,7 +76,6 @@ def main():
 
     tifffile.imwrite(output_path, combined_scaled)
 
-    # Save metadata
     metadata_dir = output_dir.parent / "metadata"
     metadata_dir.mkdir(parents=True, exist_ok=True)
 

@@ -2,9 +2,7 @@
 
     python3 compare.py [--out DIR]
 
-A = original uint16 + biological_channels/, B = float32 copy of the same pixels + float32/,
-C = MicroSplit mmse prediction + float32/ (see run_check.py). Reads the merged exports
-<out>/runs/<case>/{A,B,C}/merged/ and writes to <out>/summary/:
+Reads <out>/runs/<case>/{A,B,C}/merged/ and writes to <out>/summary/:
 
   illum.csv          per illumination function: max relative difference A vs B
   feature_diffs.csv  per case, table and feature: relative difference A vs B
@@ -12,8 +10,7 @@ C = MicroSplit mmse prediction + float32/ (see run_check.py). Reads the merged e
   families.csv       the same pooled by feature family (Costes split from other Correlation)
   counts.csv         objects per FOV and object type for A, B and C
   intensity.csv      per FOV and channel: mean over cells of the per-cell mean intensity, A, B, C
-  columns.csv        per case and table: columns only in A or only in B, after removing
-                     the expected loader / module-number differences
+  columns.csv        per case and table: unexpected columns only in A or only in B
   summary.txt        the main numbers
 """
 
@@ -63,8 +60,9 @@ def relative_difference(a, b):
 
 
 def normalise(column):
-    """Column name with the expected A/B differences removed: float32 loader names; timing and
-    error columns per module (B has extra ImageMath modules and shifted module numbers) -> ""."""
+    """Column name with the expected A/B differences removed (float32 loader names; per-module
+    timing and error columns become "").
+    """
     if column.startswith(("ExecutionTime_", "ModuleError_")):
         return ""
     return column.replace("Float32", "")
@@ -153,7 +151,6 @@ def main():
                      ("intensity", intensity), ("columns", columns)):
         df.to_csv(os.path.join(summary_dir, name + ".csv"), index=False)
 
-    # Text summary
     lines = ["A vs B (rescaling check) and C vs A (predictions), threshold {:g} relative".format(THRESHOLD), ""]
     wide = counts.pivot_table(index=["case", "fov", "object"], columns="series", values="count").reset_index()
     for case in done:

@@ -1,18 +1,7 @@
-"""Well-to-well yardstick, computed once from the reference run and saved.
+"""Well-to-well yardstick, computed once from the reference run and shared by every test run.
 
-The yardstick is the distance between the reference cells of two different
-wells (minus its own shuffle null): the size of a typical well difference. It
-uses only the reference run, so every test run compared with the same reference
-shares it. It is computed once, in parts that can run in parallel, and saved to
-`yardstick_dir`:
-
-- `part_<k>.npz`: the yardstick of every `n_parts`-th well pair, starting at
-  pair k (k = 1 ... n_parts), for every compartment.
-- `pairs.tsv`: all well pairs, in order.
-- `DONE`: written once every part is there.
-
-Each part records the settings and data it was computed from; loading checks
-that they match the run that uses it and refuses a stale yardstick.
+Saved to `yardstick_dir` as `part_<k>.npz` (every n_parts-th well pair from pair k), `pairs.tsv`
+and `DONE`; each part records its provenance so a stale yardstick is refused.
 """
 
 from __future__ import annotations
@@ -37,8 +26,7 @@ from .io import IMAGE_ID, WELL_ID, CellProfilerRun, load_run
 
 logger = logging.getLogger(__name__)
 
-# Seeds of the random streams: each random step has its own, so one step's draws
-# never depend on how many random numbers another step used.
+# Separate random stream per step, so one step's draws never depend on another's.
 STREAM_PAIRS = 1
 STREAM_SHUFFLES = 2
 STREAM_MULTIVARIATE = 3
@@ -62,20 +50,7 @@ SETTINGS = (
 
 @dataclass
 class ReferenceData:
-    """The reference run with the features and scaling of the distance analyses.
-
-    Attributes
-    ----------
-    run : CellProfilerRun
-        Reference run (all its images).
-    image_ids : list of str
-        Its images, in order.
-    distance_features : dict of str to list of str
-        Per compartment: features with non-zero reference MAD and few missing
-        values.
-    scalers : dict of str to RobustScaler
-        Per compartment: robust scaling fitted on the reference.
-    """
+    """The reference run (all images) with its distance features and robust scalers per compartment."""
 
     run: CellProfilerRun
     image_ids: list[str]
@@ -86,20 +61,7 @@ class ReferenceData:
 def reference_features(
     reference: CellProfilerRun, config: FidelityConfig
 ) -> tuple[dict[str, list[str]], dict[str, RobustScaler]]:
-    """Distance features and robust scalers, from the reference run alone.
-
-    Parameters
-    ----------
-    reference : CellProfilerRun
-        Reference run.
-    config : FidelityConfig
-        The configuration.
-
-    Returns
-    -------
-    tuple of dict
-        Per compartment: distance features and fitted scaler.
-    """
+    """Distance features and fitted robust scalers per compartment, from the reference run alone."""
     features, scalers = {}, {}
     for comp in config.compartments:
         ref = reference.objects[comp]
@@ -110,18 +72,7 @@ def reference_features(
 
 
 def load_reference(config: FidelityConfig) -> ReferenceData:
-    """Load the reference run and prepare it for the yardstick.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-
-    Returns
-    -------
-    ReferenceData
-        The prepared reference.
-    """
+    """Load the reference run and prepare it for the yardstick."""
     run = load_run(
         config.reference_dir,
         compartments=config.compartments,
@@ -140,20 +91,7 @@ def yardstick_dir(config: FidelityConfig) -> Path:
 
 
 def all_pairs(run: CellProfilerRun, config: FidelityConfig) -> list[tuple[str, str]]:
-    """The well pairs of the yardstick (the same list for every part).
-
-    Parameters
-    ----------
-    run : CellProfilerRun
-        Reference run.
-    config : FidelityConfig
-        The configuration.
-
-    Returns
-    -------
-    list of tuple of str
-        Well id pairs.
-    """
+    """The well pairs of the yardstick (the same list for every part)."""
     wells = run.image.drop_duplicates(WELL_ID)
     table = pd.DataFrame(
         {"well_id": wells[WELL_ID], "plate": wells[config.well_keys[0]]}
@@ -169,23 +107,7 @@ def _digest(values: list[str]) -> str:
 def provenance(
     config: FidelityConfig, ref: ReferenceData, pairs: list[tuple[str, str]]
 ) -> dict:
-    """What a yardstick was computed from: settings, images, features, pairs.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    ref : ReferenceData
-        The prepared reference.
-    pairs : list of tuple of str
-        All well pairs.
-
-    Returns
-    -------
-    dict
-        JSON-serialisable description; two yardsticks are interchangeable if
-        their descriptions are equal.
-    """
+    """JSON-serialisable description of settings, images, features and pairs; equal descriptions mean interchangeable yardsticks."""
     return {
         "reference_dir": str(Path(config.reference_dir).resolve()),
         "settings": {k: getattr(config, k) for k in SETTINGS},
@@ -199,17 +121,7 @@ def provenance(
 
 @dataclass
 class Projection:
-    """A fitted PCA, as saved with the yardstick (no whitening).
-
-    Attributes
-    ----------
-    mean_ : numpy.ndarray
-        Mean of the reference z-scores.
-    components_ : numpy.ndarray
-        Principal axes, shape (components, features).
-    explained_variance_ratio_ : numpy.ndarray
-        Variance fraction of each component.
-    """
+    """A fitted PCA as saved with the yardstick (no whitening)."""
 
     mean_: npt.NDArray
     components_: npt.NDArray
@@ -243,25 +155,7 @@ def _savez(path: Path, arrays: dict[str, npt.NDArray]) -> None:
 
 
 def compute_part(config: FidelityConfig, ref: ReferenceData, part: int) -> Path:
-    """Compute and save one part of the yardstick (skipped if already saved).
-
-    Part k holds every `yardstick_parts`-th well pair starting at pair k. A
-    file lock keeps two jobs from computing the same part at once.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    ref : ReferenceData
-        The prepared reference.
-    part : int
-        Part number, 1 ... `yardstick_parts`.
-
-    Returns
-    -------
-    pathlib.Path
-        The saved part.
-    """
+    """Compute and save part `part` (1-based) of the yardstick unless already saved; a file lock prevents duplicate work."""
     n_parts = config.yardstick_parts
     if not 1 <= part <= n_parts:
         raise ValueError(f"part {part} is not in 1 ... {n_parts}")
@@ -343,13 +237,7 @@ def _read_meta(path: Path) -> dict:
 
 
 def check_meta(found: dict, expected: dict, path: Path) -> None:
-    """Refuse a yardstick computed from other settings or data.
-
-    Raises
-    ------
-    ValueError
-        If the two descriptions differ.
-    """
+    """Raise ValueError if a yardstick was computed from other settings or data."""
     if found != expected:
         keys = sorted(
             k for k in set(found) | set(expected) if found.get(k) != expected.get(k)
@@ -364,21 +252,8 @@ def check_meta(found: dict, expected: dict, path: Path) -> None:
 class Yardstick:
     """A complete yardstick for every compartment.
 
-    Attributes
-    ----------
-    pairs : list of tuple of str
-        All well pairs, in order.
-    distance, noise, noise_sd : dict of str to numpy.ndarray
-        Per compartment, shape (pairs, features): W1 between the two wells,
-        mean and standard deviation of its shuffle null.
-    pca : dict of str to Projection
-        Per compartment: the PCA of the multivariate distances.
-    multivariate : dict of str to pandas.DataFrame
-        Per compartment: `well_a`, `well_b`, `distance`, `noise` per pair.
-    multivariate_null : dict of str to numpy.ndarray
-        Per compartment: every shuffle distance, one row per multivariate pair.
-    folder : pathlib.Path
-        Where it is saved.
+    `distance`, `noise` and `noise_sd` have shape (pairs, features) per compartment;
+    `multivariate_null` holds every shuffle distance, one row per multivariate pair.
     """
 
     pairs: list[tuple[str, str]]
@@ -392,28 +267,7 @@ class Yardstick:
 
 
 def load(config: FidelityConfig, ref: ReferenceData) -> Yardstick:
-    """Load a yardstick, computing the parts that are missing.
-
-    Parts normally come from their own jobs (`scripts/fidelity/yardstick.py`);
-    missing ones are computed here, one after the other.
-
-    Parameters
-    ----------
-    config : FidelityConfig
-        The configuration.
-    ref : ReferenceData
-        The prepared reference.
-
-    Returns
-    -------
-    Yardstick
-        The yardstick.
-
-    Raises
-    ------
-    ValueError
-        If a part was computed from other settings or data.
-    """
+    """Load a yardstick, computing missing parts here; raises ValueError if a part is stale."""
     folder = yardstick_dir(config)
     pairs = all_pairs(ref.run, config)
     meta = provenance(config, ref, pairs)

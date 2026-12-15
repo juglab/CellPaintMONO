@@ -24,20 +24,7 @@ DEFAULT_GROUPS: list[dict[str, Any]] = [
 
 
 def group_mask(table: pd.DataFrame, group: dict[str, Any]) -> pd.Series:
-    """Rows of a per-feature table that belong to a feature group.
-
-    Parameters
-    ----------
-    table : pandas.DataFrame
-        Per-feature table with `family`, `channel` and `scale` columns.
-    group : dict
-        `families` (required), optional `channels` and `min_scale`.
-
-    Returns
-    -------
-    pandas.Series
-        Boolean mask.
-    """
+    """Rows of a per-feature table in a group (`families`, optional `channels` and `min_scale`)."""
     mask = table["family"].isin(group["families"])
     if "channels" in group:
         mask &= table["channel"].isin(group["channels"])
@@ -51,26 +38,9 @@ def group_summary(
     distortion: pd.DataFrame,
     groups: list[dict[str, Any]],
 ) -> pd.DataFrame:
-    """Median agreement and distortion per feature group.
+    """Per feature group: `min` and `max` over compartments of the per-compartment median, and the overall median.
 
-    For each group the median over its features is taken per compartment;
-    the table reports the range of those medians over compartments, and the
-    median over all features of the group.
-
-    Parameters
-    ----------
-    agreement : pandas.DataFrame
-        `agreement_per_feature` table.
-    distortion : pandas.DataFrame
-        `distortion_per_feature` table.
-    groups : list of dict
-        Group definitions, see `group_mask`.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per group with `rho_*`, `ratio_to_noise_*` and
-        `fraction_of_well_*` columns (`min`, `max` over compartments, `all`).
+    Covers `rho`, `ratio_to_noise` and `fraction_of_well`.
     """
     rows = []
     for group in groups:

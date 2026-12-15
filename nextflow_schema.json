@@ -9,7 +9,6 @@
             "title": "Input/output options",
             "type": "object",
             "required": [
-                "input",
                 "outdir"
             ],
             "properties": {
@@ -20,7 +19,7 @@
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Image samplesheet, one row per field of view."
+                    "description": "Image samplesheet, one row per field of view. Required unless only the profiling step runs (profiling_input without merged-from-this-run rows)."
                 },
                 "image_root": {
                     "type": "string",
@@ -114,6 +113,31 @@
                     "description": "Suffix of the trace, report and timeline file names. Defaults to the launch time."
                 }
             }
+        },
+        "profiling_options": {
+            "title": "Profiling options",
+            "type": "object",
+            "description": "Per-well profiles from per-cell measurements with a paper's own pycytominer steps.",
+            "properties": {
+                "profiling_input": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_profiling_input.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Profiling samplesheet, one row per series and plate. Profiling is skipped unless set."
+                },
+                "profiling_compartments": {
+                    "type": "string",
+                    "default": "Cells,Cytoplasm,Nuclei",
+                    "description": "Compartment CSVs to load, comma-separated (cpg0039 adds Nucleoli,Vesicles)."
+                },
+                "pycytominer_container": {
+                    "type": "string",
+                    "description": "Container with the paper's pycytominer version (see containers/pycytominer-*.def). Required for profiling with a container engine."
+                }
+            }
         }
     },
     "allOf": [
@@ -125,6 +149,9 @@
         },
         {
             "$ref": "#/$defs/analysis_options"
+        },
+        {
+            "$ref": "#/$defs/profiling_options"
         },
         {
             "$ref": "#/$defs/generic_options"

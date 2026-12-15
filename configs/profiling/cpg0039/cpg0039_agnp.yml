@@ -1,0 +1,44 @@
+# cpg0039 (Garcia-Fossa 2025), AgNP plates (Fig 3). The authors published no recipe config: their profiles
+# were made in notebooks (scripts_notebooks_fossa @ ed1ae52, profiles/cellprofiler/):
+#   1_Samples_retrieval.ipynb   SingleCells(<plate>.sqlite).merge_single_cells()  (cells, cytoplasm, nuclei)
+#   2_AggAnnNormFeat.ipynb      cell 14 aggregate median per Plate/Well; cell 20 annotate per plate with
+#                               the platemap (join well_position = Metadata_Well); cell 24 normalize per
+#                               plate, mad_robustize, epsilon 0, samples control_type == 'negcon'
+# The published AgNP file (2_FeatSelect_negconNonTrAndAgNP.csv) was NOT made from medians: it is the
+# backend per-well file (<plate>.csv, written by pycytominer collate: MEAN per well, no image
+# features) annotated, normalised per plate to negcon and feature-selected (cell 28 call).
+# Checked: remade from the backend files that way, 338 of 339 features identical, values to 5e-13;
+# the one difference is a tie between two identical columns (r = 1.0), broken by column order.
+# So this config aggregates with the mean. Feature selection and pyComBat:
+# examples/cpg0039/profiling/prepare_figure_inputs.py.
+pipeline: analysis
+output_dir: profiles
+platemap_well_column: Metadata_well_position
+compartments: [cells, cytoplasm, nuclei]
+aggregate:
+  perform: true
+  plate_column: Metadata_Plate
+  well_column: Metadata_Well
+  method: mean
+  fields: all
+  image_feature_categories: null
+annotate:
+  perform: true
+  well_column: Metadata_Well
+  external:
+    perform: false
+normalize:
+  perform: false
+normalize_negcon:
+  perform: true
+  method: mad_robustize
+  features: infer
+  mad_robustize_fudge_factor: 0
+  image_features: false
+feature_select:
+  perform: false
+feature_select_negcon:
+  perform: false
+options:
+  compression: gzip   # the pipeline's file names are .csv.gz; no float_format (full precision)
+  samples: all

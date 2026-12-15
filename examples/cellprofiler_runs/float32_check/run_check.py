@@ -3,19 +3,15 @@
     python3 run_check.py <case> [--fovs 2] [--out DIR]
     python3 run_check.py all  [--fovs 2] [--out DIR] [--jobs 3]
 
-Per case (one plate folder of the posterior mmse predictions), three series run through
-the real runner (run_step.sh illum, analysis, merge) with a small plan of three units:
+Per case, three series run through run_step.sh (illum, analysis, merge):
 
   A  original uint16 images                     -> examples/cellprofiler_pipelines/biological_channels/
   B  float32 copies of the same pixel values    -> examples/cellprofiler_pipelines/float32/
   C  MicroSplit mmse predictions (float32)      -> examples/cellprofiler_pipelines/float32/
 
-A and B must agree (B tests the rescaling only); C vs A shows that predictions land on the
-original intensity scale. Raw channels (cpg0029 brightfield) are the same real image in
-all three. Output: <out>/runs/<case>/{plan,A,B,C,float_copies,source}/ and <out>/fovs.csv.
-Needs numpy, tifffile and imagecodecs (some original images are LZW-compressed; the system
-python3 has them, the CellPaintMONO .venv lacks imagecodecs) and apptainer. run_step.sh's
-merge step uses the CellPaintMONO .venv itself.
+A and B must agree (B tests the rescaling only); C vs A shows the predictions' intensity scale.
+Output: <out>/runs/<case>/ and <out>/fovs.csv. Needs numpy, tifffile, imagecodecs (for LZW
+images; missing from the project .venv) and apptainer.
 """
 
 import argparse

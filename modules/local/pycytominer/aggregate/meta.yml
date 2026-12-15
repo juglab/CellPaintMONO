@@ -1,0 +1,30 @@
+name: pycytominer_aggregate
+description: Per-well profiles from the SQLite backend with pycytominer SingleCells (recipe pipeline_aggregate)
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Plate meta map
+  - sqlite:
+      type: file
+      description: SQLite backend of the plate
+  - config:
+      type: file
+      description: Profiling-recipe style YAML (aggregate section)
+output:
+  - profiles:
+      type: file
+      description: <plate>.csv.gz
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

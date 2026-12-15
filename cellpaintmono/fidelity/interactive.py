@@ -1,8 +1,6 @@
-"""Interactive (plotly) views of the feature fidelity results: hover over a point to
-see which cell or feature it is.
+"""Interactive plotly views of the feature fidelity results, with hover labels.
 
-The figures are plain plotly figures (dropdown menus, no widgets), so they work in
-Jupyter, VS Code and in saved HTML files (`fig.write_html(path)`).
+Plain plotly figures (dropdowns, no widgets), so they work in notebooks and saved HTML.
 """
 
 from __future__ import annotations
@@ -22,27 +20,14 @@ from .posterior_plots import (
     present_families,
 )
 
-# one output format per figure (JupyterLab and VS Code render it); the default also
-# stores an HTML copy and the plotly library, which makes notebooks several times larger
+# the default renderer also embeds HTML and plotly.js, making notebooks several times larger
 pio.renderers.default = "plotly_mimetype"
 
 COMPARTMENT_SYMBOL = {"Nuclei": "circle", "Cells": "square", "Cytoplasm": "diamond"}
 
 
 def split_image_id(image_ids: np.ndarray) -> pd.DataFrame:
-    """Plate, well and site from `plate_well_site` image ids.
-
-    Parameters
-    ----------
-    image_ids : numpy.ndarray
-        Ids as written by the fidelity runs (`Metadata_Plate`, `Metadata_Well`,
-        `Metadata_Site` joined by `_`; plate names may contain `_`).
-
-    Returns
-    -------
-    pandas.DataFrame
-        Columns `plate`, `well`, `site`.
-    """
+    """Columns `plate`, `well`, `site` from `plate_well_site` ids (plate names may contain `_`)."""
     parts = pd.Series(image_ids).str.rsplit("_", n=2, expand=True)
     return pd.DataFrame({"plate": parts[0], "well": parts[1], "site": parts[2]})
 
@@ -57,28 +42,10 @@ def _rank_corr(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def cell_scatter(cells: dict, compartment: str, feature: str, title: str = "") -> go.Figure:
-    """Original (x) against prediction (y) for every saved cell, one feature.
+    """Original (x) against prediction (y) of every saved cell for one feature, in robust z.
 
-    A dropdown switches between mmse and each posterior sample. Hover: plate,
-    well, site, original nucleus number, the original and predicted values, and
-    the range of the five samples for that cell. Values are robust z-scores
-    (units of the original cell-to-cell spread).
-
-    Parameters
-    ----------
-    cells : dict
-        Contents of a `cells.npz` written by `scripts/fidelity/posterior_uncertainty.py`.
-    compartment : str
-        Nuclei, Cells or Cytoplasm.
-    feature : str
-        Feature name, e.g. `Intensity_MeanIntensity_DNA`.
-    title : str
-        Title prefix, e.g. the group.
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        The scatter plot.
+    A dropdown switches between mmse and each sample. `cells` is the contents of a `cells.npz`
+    written by `scripts/fidelity/posterior_uncertainty.py`.
     """
     names = list(cells[f"{compartment}/features"])
     if feature not in names:
@@ -139,25 +106,7 @@ def cell_scatter(cells: dict, compartment: str, feature: str, title: str = "") -
 
 
 def feature_agreement(metrics: pd.DataFrame, title: str = "") -> go.Figure:
-    """Per-cell agreement (Spearman rho) of every feature, grouped by family.
-
-    One dot per feature and compartment (and group, if several are given). A
-    dropdown switches between mmse vs original, one sample vs original, and
-    sample vs sample. Hover: feature, compartment, family, channel, group, the
-    three rho values, the uncertainty and the number of cells.
-
-    Parameters
-    ----------
-    metrics : pandas.DataFrame
-        `metrics.csv` of one or more groups (`posterior_plots.load_groups`).
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        The strip plot.
-    """
+    """Strip plot of per-cell Spearman rho per feature by family, with a dropdown for mmse, one sample or sample vs sample."""
     d = metrics.dropna(subset=["rho_mmse"]).copy()
     num = ["rho_mmse", "rho_sample", "rho_between_samples", "spread"]
     d[num] = d[num].round(3)
@@ -211,22 +160,7 @@ def feature_agreement(metrics: pd.DataFrame, title: str = "") -> go.Figure:
 
 
 def feature_map(rank: pd.DataFrame, title: str = "") -> go.Figure:
-    """Every measurement: error (x) against uncertainty (y), with hover.
-
-    Interactive version of `posterior_plots.plot_feature_map`.
-
-    Parameters
-    ----------
-    rank : pandas.DataFrame
-        `posterior.feature_ranking` output.
-    title : str
-        Figure title.
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        The scatter plot (log axes).
-    """
+    """Interactive version of `posterior_plots.plot_feature_map` (log axes)."""
     name = rank.columns[0]
     d = rank.assign(error=(rank["error_mmse"] + rank["error_sample"]) / 2)
     d = d[(d["error"] > 0) & (d["uncertainty"] > 0)]

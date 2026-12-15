@@ -1,0 +1,61 @@
+well_position	plate_map_name	Compound	NPSize_nm	Concentration_mgml	Concentration_uM	Cell	control_type	CompoundSize
+B10	platemap_agnp	AgNP	40.0	0.0013	0.1389	Huh7		AgNP 40.0
+B11	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+B2	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+B3	platemap_agnp	AgNP	40.0	9.8e-06	0.0011	Huh7	negcon	AgNP 40.0
+B4	platemap_agnp	AgNP	40.0	2e-05	0.0022	Huh7		AgNP 40.0
+B5	platemap_agnp	AgNP	40.0	3.9e-05	0.0043	Huh7		AgNP 40.0
+B6	platemap_agnp	AgNP	40.0	7.8e-05	0.0087	Huh7		AgNP 40.0
+B7	platemap_agnp	AgNP	40.0	0.00016	0.0174	Huh7		AgNP 40.0
+B8	platemap_agnp	AgNP	40.0	0.00031	0.0347	Huh7		AgNP 40.0
+B9	platemap_agnp	AgNP	40.0	0.00063	0.0694	Huh7		AgNP 40.0
+C10	platemap_agnp	AgNP	40.0	0.0013	0.1389	Huh7		AgNP 40.0
+C11	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+C2	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+C3	platemap_agnp	AgNP	40.0	9.8e-06	0.0011	Huh7	negcon	AgNP 40.0
+C4	platemap_agnp	AgNP	40.0	2e-05	0.0022	Huh7		AgNP 40.0
+C5	platemap_agnp	AgNP	40.0	3.9e-05	0.0043	Huh7		AgNP 40.0
+C6	platemap_agnp	AgNP	40.0	7.8e-05	0.0087	Huh7		AgNP 40.0
+C7	platemap_agnp	AgNP	40.0	0.00016	0.0174	Huh7		AgNP 40.0
+C8	platemap_agnp	AgNP	40.0	0.00031	0.0347	Huh7		AgNP 40.0
+C9	platemap_agnp	AgNP	40.0	0.00063	0.0694	Huh7		AgNP 40.0
+D10	platemap_agnp	AgNP	40.0	0.0013	0.1389	Huh7		AgNP 40.0
+D11	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+D2	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+D3	platemap_agnp	AgNP	40.0	9.8e-06	0.0011	Huh7	negcon	AgNP 40.0
+D4	platemap_agnp	AgNP	40.0	2e-05	0.0022	Huh7		AgNP 40.0
+D5	platemap_agnp	AgNP	40.0	3.9e-05	0.0043	Huh7		AgNP 40.0
+D6	platemap_agnp	AgNP	40.0	7.8e-05	0.0087	Huh7		AgNP 40.0
+D7	platemap_agnp	AgNP	40.0	0.00016	0.0174	Huh7		AgNP 40.0
+D8	platemap_agnp	AgNP	40.0	0.00031	0.0347	Huh7		AgNP 40.0
+D9	platemap_agnp	AgNP	40.0	0.00063	0.0694	Huh7		AgNP 40.0
+E10	platemap_agnp	AgNP	100.0	0.01	1.111	Huh7		AgNP 100.0
+E11	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+E2	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+E3	platemap_agnp	AgNP	100.0	7.8e-05	0.009	Huh7	negcon	AgNP 100.0
+E4	platemap_agnp	AgNP	100.0	0.00016	0.017	Huh7		AgNP 100.0
+E5	platemap_agnp	AgNP	100.0	0.00031	0.035	Huh7		AgNP 100.0
+E6	platemap_agnp	AgNP	100.0	0.00063	0.069	Huh7		AgNP 100.0
+E7	platemap_agnp	AgNP	100.0	0.0013	0.139	Huh7		AgNP 100.0
+E8	platemap_agnp	AgNP	100.0	0.0025	0.278	Huh7		AgNP 100.0
+E9	platemap_agnp	AgNP	100.0	0.005	0.556	Huh7		AgNP 100.0
+F10	platemap_agnp	AgNP	100.0	0.01	1.111	Huh7		AgNP 100.0
+F11	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+F2	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+F3	platemap_agnp	AgNP	100.0	7.8e-05	0.009	Huh7	negcon	AgNP 100.0
+F4	platemap_agnp	AgNP	100.0	0.00016	0.017	Huh7		AgNP 100.0
+F5	platemap_agnp	AgNP	100.0	0.00031	0.035	Huh7		AgNP 100.0
+F6	platemap_agnp	AgNP	100.0	0.00063	0.069	Huh7		AgNP 100.0
+F7	platemap_agnp	AgNP	100.0	0.0013	0.139	Huh7		AgNP 100.0
+F8	platemap_agnp	AgNP	100.0	0.0025	0.278	Huh7		AgNP 100.0
+F9	platemap_agnp	AgNP	100.0	0.005	0.556	Huh7		AgNP 100.0
+G10	platemap_agnp	AgNP	100.0	0.01	1.111	Huh7		AgNP 100.0
+G11	platemap_agnp	DMSO	0.0	10.0	10.0	Huh7		DMSO 0.0
+G2	platemap_agnp	Non-treated	0.0	0.0	0.0	Huh7	negcon	Non-treated 0.0
+G3	platemap_agnp	AgNP	100.0	7.8e-05	0.009	Huh7	negcon	AgNP 100.0
+G4	platemap_agnp	AgNP	100.0	0.00016	0.017	Huh7		AgNP 100.0
+G5	platemap_agnp	AgNP	100.0	0.00031	0.035	Huh7		AgNP 100.0
+G6	platemap_agnp	AgNP	100.0	0.00063	0.069	Huh7		AgNP 100.0
+G7	platemap_agnp	AgNP	100.0	0.0013	0.139	Huh7		AgNP 100.0
+G8	platemap_agnp	AgNP	100.0	0.0025	0.278	Huh7		AgNP 100.0
+G9	platemap_agnp	AgNP	100.0	0.005	0.556	Huh7		AgNP 100.0

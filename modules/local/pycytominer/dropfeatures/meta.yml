@@ -1,0 +1,33 @@
+name: pycytominer_dropfeatures
+description: Drop features by name pattern (config key drop_features)
+keywords:
+  - cell painting
+  - profiling
+  - pycytominer
+tools:
+  - pycytominer:
+      description: Data processing functions for profiling perturbations
+      homepage: https://github.com/cytomining/pycytominer
+      licence: [BSD-3-Clause]
+input:
+  - meta:
+      type: map
+      description: Plate meta map
+  - profiles:
+      type: file
+      description: Profiles
+  - config:
+      type: file
+      description: Recipe-style YAML
+output:
+  - profiles:
+      type: file
+      description: Profiles without the matching features
+  - dropped:
+      type: file
+      description: Names of the dropped features
+  - versions:
+      type: file
+      description: versions.yml
+authors:
+  - "@diyasrivas"

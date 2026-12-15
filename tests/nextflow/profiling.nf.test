@@ -1,0 +1,35 @@
+nextflow_pipeline {
+
+    name "Profiling wiring (stub)"
+    script "../../main.nf"
+    options "-stub"
+
+    test("two series, one batch: aggregate, annotate, normalise per plate, select per batch") {
+
+        when {
+            params {
+                def fx = "${projectDir}/tests/fixtures/profiling"
+                def sheet = new File("${outputDir}/profiling_input.csv")
+                sheet.parentFile.mkdirs()
+                sheet.text = ['series,batch,plate,merged,platemap,external,exclude,config',
+                              "original_subset,B1,P1,${fx}/merged,${fx}/platemap.txt,,,${fx}/config.yml",
+                              "original_subset,B1,P2,${fx}/merged,${fx}/platemap.txt,,,${fx}/config.yml",
+                              "microsplit_predicted_subset,B1,P1,${fx}/merged,${fx}/platemap.txt,,,${fx}/config.yml"].join('\n') + '\n'
+                profiling_input = sheet.toString()
+                outdir          = "${outputDir}"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('PROFILING:CYTOMINER_INGEST') } == 3 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('PROFILING:PYCYTOMINER_AGGREGATE') } == 3 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('PROFILING:PYCYTOMINER_NORMALIZE') } == 3 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('PROFILING:PYCYTOMINER_DROPFEATURES') } == 0 },
+                { assert workflow.trace.succeeded().count { task -> task.name.startsWith('PROFILING:PYCYTOMINER_FEATURESELECT') } == 2 },
+                { assert path("${outputDir}/profiling/original_subset/B1/P1/P1_augmented.csv.gz").exists() },
+            )
+        }
+    }
+}

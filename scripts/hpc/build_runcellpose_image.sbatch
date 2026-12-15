@@ -6,15 +6,10 @@
 #SBATCH --time=02:00:00
 #SBATCH --output=build_runcellpose_%j.log
 #
-# Build the CellProfiler 4.2.5 + RunCellpose Apptainer image (containers/
-# cellprofiler-4.2.5-runcellpose.def) without root, offline (wheels pre-downloaded to
-# /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose/wheels).
+# Build the CellProfiler 4.2.5 + RunCellpose Apptainer image without root, from pre-downloaded wheels.
 #
 #   cd /project/cell_paint_mono/containers/build/cellprofiler-4.2.5-runcellpose
 #   sbatch ~/Desktop/repos/CellPaintMONO/scripts/hpc/build_runcellpose_image.sbatch
-#
-# Tries `apptainer build --fakeroot`; if the node has no fakeroot setup for the user, retries
-# with --ignore-fakeroot-command (root-mapped user namespace; enough for pip installs).
 
 set -euo pipefail
 repo=${CELLPAINTMONO_REPO:-$HOME/Desktop/repos/CellPaintMONO}
@@ -33,6 +28,7 @@ apptainer --version
 echo "definition: $def ($(git -C "$repo" rev-parse --short HEAD))"
 echo "output: $out"
 
+# Fall back to --ignore-fakeroot-command on nodes without a fakeroot setup for the user.
 if ! apptainer build --fakeroot "$out.tmp" "$def"; then
     echo "== plain --fakeroot failed; retrying with --ignore-fakeroot-command"
     rm -f "$out.tmp"

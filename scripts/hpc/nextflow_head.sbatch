@@ -6,21 +6,13 @@
 #SBATCH --time=3-00:00:00
 #SBATCH --output=nextflow_head_%j.log
 #
-# Nextflow head job of the CellPaintMONO workflow on Slurm. Nextflow submits every
-# task as its own Slurm job (`-profile ...,slurm`). Submit from the run folder,
-# which holds the Nextflow cache (.nextflow/) and the default work folder; every
-# argument is passed to `nextflow run`:
+# Nextflow head job on Slurm; submit from the run folder, arguments go to `nextflow run`.
 #
 #   cd /project/cell_paint_mono/cellpaintmono/workflow_tests/<run>
 #   sbatch ~/Desktop/repos/CellPaintMONO/scripts/hpc/nextflow_head.sbatch \
-#       -profile test_orf10,apptainer,slurm --outdir results
+#       -profile test_orf10,apptainer,slurm --outdir results [-resume]
 #
-# Resume a cancelled or failed run by submitting again from the same folder with
-# -resume added. `scancel <job>` stops Nextflow, which cancels its task jobs.
-#
-# Environment overrides: CELLPAINTMONO_REPO, NXF_VER, NF_JAVA_MODULE,
-# NF_ENGINE_MODULE (default: apptainer/1.1.9 if the profile names apptainer,
-# otherwise singularityce/3.10.3).
+# Environment overrides: CELLPAINTMONO_REPO, NXF_VER, NF_JAVA_MODULE, NF_ENGINE_MODULE.
 
 repo=${CELLPAINTMONO_REPO:-$HOME/Desktop/repos/CellPaintMONO}
 
