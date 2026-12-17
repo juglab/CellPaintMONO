@@ -42,6 +42,8 @@ FIELDS = {"full": 9, "subset": 4}  # fields of view per well
 # Subsets' feature list: "published_features" (main notebooks) or "own_features" (*_own_features).
 VARIANT = "own_features"
 VARIANT_DIRS = {"own_features": "UpdatedCopairsVersion", "published_features": "published_features"}
+NO_IQ = "published_features_no_image_quality"  # extra result without Image_ImageQuality features (D-29-4)
+VARIANT_DIRS[NO_IQ] = NO_IQ
 
 
 def set_variant(variant: str):
@@ -53,7 +55,7 @@ def set_variant(variant: str):
 
 def series_dir(series: str, variant: str | None = None) -> Path:
     variant = variant or VARIANT
-    if series == "original_full":
+    if series == "original_full" and variant != NO_IQ:
         return THREE_WAY / series / "UpdatedCopairsVersion"
     return THREE_WAY / series / VARIANT_DIRS[variant]
 
@@ -152,6 +154,12 @@ def read_results(series: str, filename: str, variant: str | None = None) -> pd.D
     return pd.concat(frames, ignore_index=True)
 
 
+def compounds_only(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop the DMSO group row ("control") of a copairs aggregate table: every "% retrieved" and
+    median in the three-way tables counts compounds only, out of 90 or 30 (deviation D-29-1)."""
+    return df[df["Metadata_broad_sample"] != "control"]
+
+
 def subset_compounds() -> set[str]:
     """Compounds present in the subsets (30 of the 90, plus the DMSO control group)."""
     df = pd.read_csv(series_dir("original_subset") / fs_name("BR00122250"), usecols=["Metadata_broad_sample"])
@@ -182,6 +190,7 @@ def seed_spread(series: str, filename: str, seeds=range(10), threshold=0.05) -> 
         for seed in seeds:
             agg = mean_average_precision(result, sameby=["Metadata_broad_sample"], null_size=10000,
                                          threshold=threshold, seed=seed)
+            agg = compounds_only(agg)
             rows.append({"series": series, "dataset": name, "seed": seed,
                          "fraction_retrieved": float((agg["corrected_p_value"] < threshold).mean())})
     return pd.DataFrame(rows)
@@ -260,6 +269,7 @@ def per_compound_figure(results: pd.DataFrame, counts: pd.DataFrame, moa: pd.Dat
 def retrieved_table(spread: pd.DataFrame, fixed: pd.DataFrame) -> pd.DataFrame:
     """Fraction retrieved: the authors' seed (2) and the min-max over seeds 0-9, per series and dye set."""
     rng = spread.groupby(["dataset", "series"])["fraction_retrieved"].agg(["min", "max"])
+    fixed = compounds_only(fixed)
     fix = fixed.groupby(["dataset", "series"]).apply(lambda d: (d["corrected_p_value"] < 0.05).mean(),
                                                      include_groups=False).rename("seed_2")
     table = pd.concat([fix, rng], axis=1).reset_index()
@@ -296,8 +306,8 @@ def distribution_figure(counts_by_version: dict[str, pd.DataFrame], title: str):
 def same_compounds_table(results: pd.DataFrame) -> pd.DataFrame:
     """Median mAP and % of compounds with corrected p < 0.05, Original (full) restricted to the
     subsets' compounds (its p values stay those of the authors' run over all 90 compounds)."""
-    same = results[(results["series"] != "original_full")
-                   | results["Metadata_broad_sample"].isin(subset_compounds())]
+    same = compounds_only(results[(results["series"] != "original_full")
+                                  | results["Metadata_broad_sample"].isin(subset_compounds())])
     med = same.pivot_table(index="dataset", columns="series", values="mean_average_precision", aggfunc="median")
     ret = same.assign(ok=same["corrected_p_value"] < 0.05).pivot_table(
         index="dataset", columns="series", values="ok", aggfunc="mean") * 100
@@ -521,8 +531,8 @@ def threshold_spread(series: str, filename: str, thresholds, seeds=range(10)) ->
         stem = (series_dir(series) / fs_name(plate)).as_posix()[:-4]
         result = pd.read_csv(f"{stem}_Result_NegconNorm_mAP_{filename}.csv", index_col=0)
         for seed in seeds:
-            agg = mean_average_precision(result, sameby=["Metadata_broad_sample"], null_size=10000,
-                                         threshold=0.05, seed=seed)
+            agg = compounds_only(mean_average_precision(result, sameby=["Metadata_broad_sample"], null_size=10000,
+                                                        threshold=0.05, seed=seed))
             for t in thresholds:
                 rows.append({"series": series, "dataset": name, "seed": seed, "threshold": t,
                              "percent": 100 * float((agg["corrected_p_value"] < t).sum()) / N_COMPOUNDS[series]})
@@ -530,15 +540,37 @@ def threshold_spread(series: str, filename: str, thresholds, seeds=range(10)) ->
 
 
 def same30_fraction(filename: str, thresholds) -> pd.DataFrame:
-    """Original (full) counted over the subsets' compounds only (and DMSO where the file has it):
-    % of the 30 with corrected p below each threshold; p values from the authors' run over all 90."""
+    """Original (full) counted over the subsets' 30 compounds only (not the DMSO group): % of the 30
+    with corrected p below each threshold; p values from the authors' run over all 90."""
     rows = []
     for path, name in result_dicts("original_full", filename)[1].items():
-        agg = restrict_to_subset(pd.read_csv(path))
+        agg = compounds_only(restrict_to_subset(pd.read_csv(path)))
         for t in thresholds:
             rows.append({"dataset": name, "threshold": t,
                          "percent": 100 * float((agg["corrected_p_value"] < t).sum()) / N_COMPOUNDS["original_subset"]})
     return pd.DataFrame(rows)
+
+
+def threshold_table(series: str, filename: str, thresholds) -> pd.DataFrame:
+    """Seed-2 results (the authors' run): % of the series' compounds (90 or 30; the DMSO group row is
+    not counted) with corrected p below each threshold. Rows = threshold, columns = dye set, as the
+    authors' different_threshold_metric returns them (deviation D-29-1)."""
+    out = {}
+    for path, name in result_dicts(series, filename)[1].items():
+        agg = compounds_only(pd.read_csv(path))
+        out[name] = {t: 100 * float((agg["corrected_p_value"] < t).sum()) / N_COMPOUNDS[series] for t in thresholds}
+    return pd.DataFrame(out)[DYE_ORDER]
+
+
+def published_threshold_long(filename: str, thresholds, different_threshold_metric) -> pd.DataFrame:
+    """The authors' different_threshold_metric (÷ 90, every row) on their published aggregate files:
+    the values printed in Supp Fig 3 (panel A reproduces exactly; panel B is about 2 points off,
+    REPRODUCTION_CHECK.md)."""
+    published = {str(PUBLISHED / "copairs_csv" / "UpdatedCopairsVersion"
+                     / (fs_name(p)[:-4] + f"_Aggregate_result_NegconNorm_mAP_{filename}.csv")): name
+                 for p, (_, name) in PLATES.items()}
+    t = different_threshold_metric(published, threshold_value=list(thresholds))
+    return t.rename_axis("threshold").reset_index().melt(id_vars="threshold", var_name="dataset", value_name="percent")
 
 
 def fraction_long(tables: dict[str, pd.DataFrame], spread: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -555,10 +587,12 @@ def fraction_long(tables: dict[str, pd.DataFrame], spread: pd.DataFrame | None =
     return out
 
 
-def fraction_figure(panels: dict[str, pd.DataFrame], title: str, same30: dict[str, pd.DataFrame] | None = None):
+def fraction_figure(panels: dict[str, pd.DataFrame], title: str, same30: dict[str, pd.DataFrame] | None = None,
+                    published: dict[str, pd.DataFrame] | None = None):
     """Supp Fig 3 layout, split by dye set: % retrieved against the p threshold, one line per series,
-    band = range over seeds 0-9; one row per metric. Dashed green: Original (full) counted over the
-    subsets' 30 compounds only (its p values from the run over all 90)."""
+    band = range over seeds 0-9; one row per metric. Dotted green: Original (full) counted over the
+    subsets' 30 compounds only (its p values from the run over all 90). Dashed black: the published
+    values (the authors' files, as printed in the paper)."""
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
 
@@ -586,6 +620,14 @@ def fraction_figure(panels: dict[str, pd.DataFrame], title: str, same30: dict[st
                                          name="Original (full), same 30 compounds", legendgroup="same30",
                                          showlegend=r == 1 and c == 1,
                                          line=dict(color=color("original_full"), width=ns.LINE_PT, dash="dot")),
+                              row=r, col=c)
+            if published is not None:
+                d = published[metric]
+                d = d[d["dataset"] == dye].sort_values("threshold")
+                fig.add_trace(go.Scatter(x=d["threshold"], y=d["percent"], mode="lines",
+                                         name="Original (full), published (paper)", legendgroup="published",
+                                         showlegend=r == 1 and c == 1,
+                                         line=dict(color="black", width=ns.LINE_PT, dash="dash")),
                               row=r, col=c)
             fig.update_xaxes(type="log", tickvals=[0.001, 0.005, 0.01, 0.05], ticktext=["0.001", "0.005", "0.01", "0.05"],
                              tickangle=90, title="p threshold" if c == 3 else None, row=r, col=c)
@@ -742,7 +784,7 @@ def with_without_table(excluding: pd.DataFrame, including: pd.DataFrame, same_co
     for name, df in [("excluding same-MoA", excluding), ("including same-MoA", including)]:
         if same_compounds:
             df = df[(df["series"] != "original_full") | df["Metadata_broad_sample"].isin(subset_compounds())]
-        g = df.groupby(["dataset", "series"])
+        g = compounds_only(df).groupby(["dataset", "series"])
         parts.append(pd.DataFrame({
             ("median mAP", name): g["mean_average_precision"].median().round(2),
             ("% p < 0.05", name): (g["corrected_p_value"].apply(lambda p: (p < 0.05).mean()) * 100).round(0),
@@ -760,32 +802,47 @@ def with_without_table(excluding: pd.DataFrame, including: pd.DataFrame, same_co
 def prepare_published_inputs() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Subsets' normalized_negcon profiles restricted to the published feature list of each plate.
 
-    A feature missing, blank or infinite in a subset is left out there and listed in
-    published_features_dropped.csv. Returns (summary, dropped features).
+    A published feature is used only if both subsets measure it and it is finite in every well of
+    both (deviation D-29-2, docs/downstream_deviations.md): the two subsets get the same list. A
+    feature left out is listed in published_features_dropped.csv with the reason in each series
+    ("blank" or "infinite" in this series, or "left out in the other subset").
+    Returns (summary, dropped features).
     """
+    subsets = ["original_subset", "microsplit_predicted_subset"]
     summary, dropped_all = [], []
-    for series in ["original_subset", "microsplit_predicted_subset"]:
-        out = series_dir(series, "published_features")
-        out.mkdir(parents=True, exist_ok=True)
-        dropped = []
-        for plate, (batch, name) in PLATES.items():
-            published = pd.read_csv(series_dir("original_full") / fs_name(plate), nrows=0).columns
-            features = [c for c in published if not c.startswith("Metadata_") and c != "Unnamed: 0"]
+    frames, reasons = {}, {}
+    for plate, (batch, name) in PLATES.items():
+        published = pd.read_csv(series_dir("original_full") / fs_name(plate), nrows=0).columns
+        features = [c for c in published if not c.startswith("Metadata_") and c != "Unnamed: 0"]
+        for series in subsets:
             df = pd.read_csv(PROFILES / series / batch / plate / f"{plate}_normalized_negcon.csv.gz", low_memory=False)
-            meta = [c for c in df.columns if c.startswith("Metadata_")]
-            keep = []
+            frames[(series, plate)] = df
             for f in features:
                 if f not in df.columns:
-                    dropped.append({"plate": plate, "dye set": name, "feature": f, "reason": "not measured", "wells": len(df)})
+                    reasons[(series, plate, f)] = ("not measured", len(df))
                     continue
                 values = pd.to_numeric(df[f], errors="coerce")
                 n_blank, n_inf = int(values.isna().sum()), int(np.isinf(values).sum())
                 if n_blank:
-                    dropped.append({"plate": plate, "dye set": name, "feature": f, "reason": "blank", "wells": n_blank})
+                    reasons[(series, plate, f)] = ("blank", n_blank)
                 elif n_inf:
-                    dropped.append({"plate": plate, "dye set": name, "feature": f, "reason": "infinite", "wells": n_inf})
+                    reasons[(series, plate, f)] = ("infinite", n_inf)
+        for series in subsets:
+            other = [o for o in subsets if o != series][0]
+            df = frames[(series, plate)]
+            meta = [c for c in df.columns if c.startswith("Metadata_")]
+            keep, dropped = [], []
+            for f in features:
+                own, theirs = reasons.get((series, plate, f)), reasons.get((other, plate, f))
+                if own:
+                    dropped.append({"plate": plate, "dye set": name, "feature": f, "reason": own[0], "wells": own[1]})
+                elif theirs:
+                    dropped.append({"plate": plate, "dye set": name, "feature": f,
+                                    "reason": "left out in the other subset", "wells": 0})
                 else:
                     keep.append(f)
+            out = series_dir(series, "published_features")
+            out.mkdir(parents=True, exist_ok=True)
             target = out / fs_name(plate)
             if plate == PHASE_PLATE:
                 df[meta + keep].to_csv(target)  # with the index, as the authors saved their phase-rule output
@@ -794,10 +851,52 @@ def prepare_published_inputs() -> tuple[pd.DataFrame, pd.DataFrame]:
             summary.append({"series": label(series), "plate": plate, "dye set": name, "wells": len(df),
                             "published features": len(features), "used": len(keep),
                             "left out": len(features) - len(keep)})
-        dropped = pd.DataFrame(dropped, columns=["plate", "dye set", "feature", "reason", "wells"])
-        dropped.to_csv(out / "published_features_dropped.csv", index=False)
-        dropped_all.append(dropped.assign(series=label(series)))
-    return pd.DataFrame(summary), pd.concat(dropped_all, ignore_index=True)
+            dropped_all.append(pd.DataFrame(dropped, columns=["plate", "dye set", "feature", "reason", "wells"])
+                               .assign(series=label(series)))
+    dropped_all = pd.concat(dropped_all, ignore_index=True)
+    for series in subsets:
+        (dropped_all[dropped_all["series"] == label(series)].drop(columns="series")
+         .to_csv(series_dir(series, "published_features") / "published_features_dropped.csv", index=False))
+    return pd.DataFrame(summary), dropped_all
+
+
+# ------------------------------------------------------------------ without image-quality features
+# Extra sensitivity result (deviation D-29-4): the same inputs without the Image_ImageQuality features.
+
+
+def prepare_no_image_quality_inputs() -> pd.DataFrame:
+    """Copy each series' main input (published list) without the Image_ImageQuality_* columns."""
+    rows = []
+    for series in SERIES_ORDER:
+        out = series_dir(series, NO_IQ)
+        out.mkdir(parents=True, exist_ok=True)
+        for plate, (_, name) in PLATES.items():
+            source = series_dir(series, "published_features") / fs_name(plate)
+            df = pd.read_csv(source, low_memory=False)
+            iq = [c for c in df.columns if c.startswith("Image_ImageQuality_")]
+            target = out / fs_name(plate)
+            df.drop(columns=iq).to_csv(target, index=False)  # BR00122249 keeps its "Unnamed: 0" column
+            rows.append({"series": label(series), "plate": plate, "dye set": name,
+                         "features before": sum("Metadata" not in c for c in df.columns),
+                         "image-quality features removed": len(iq)})
+    return pd.DataFrame(rows)
+
+
+def no_image_quality_table(filename: str) -> pd.DataFrame:
+    """Median mAP and % of compounds retrieved (corrected p < 0.05), main inputs against the inputs
+    without image-quality features, per dye set and series (compounds only)."""
+    rows = []
+    for series in SERIES_ORDER:
+        for variant, tag in [("published_features", "with image quality"), (NO_IQ, "without image quality")]:
+            d = compounds_only(read_results(series, filename, variant))
+            for dye, g in d.groupby("dataset"):
+                rows.append({"dataset": dye, "series": label(series), "version": tag,
+                             "median mAP": round(float(g["mean_average_precision"].median()), 2),
+                             "% retrieved": round(100 * float((g["corrected_p_value"] < 0.05).mean()), 1),
+                             "n": len(g)})
+    t = pd.DataFrame(rows).pivot(index=["dataset", "series"], columns="version", values=["median mAP", "% retrieved"])
+    t = t.reindex(DYE_ORDER, level=0)
+    return t.reindex([label(s) for s in SERIES_ORDER], level=1)
 
 
 def own_vs_published(filename: str, n_by_series: bool = False) -> pd.DataFrame:
@@ -813,7 +912,7 @@ def own_vs_published(filename: str, n_by_series: bool = False) -> pd.DataFrame:
             cols[f"{label(series)}, {tag}"] = read_results(series, filename, variant)
     med, ret = {}, {}
     for name, d in cols.items():
-        g = d.groupby("dataset")
+        g = compounds_only(d).groupby("dataset")
         med[name] = g["mean_average_precision"].median()
         if n_by_series:
             n = 90 if name == "Original (full)" else 30
@@ -863,7 +962,7 @@ def read_corrected(series: str, filename: str = "PhenotypicActivity") -> pd.Data
 
 
 def corrected_table(filename: str = "PhenotypicActivity") -> pd.DataFrame:
-    """ChromaLive + Hoechst median mAP and % of rows with p < 0.05: authors' version against corrected."""
+    """ChromaLive + Hoechst median mAP and % of compounds with p < 0.05: authors' version against corrected."""
     sc = subset_compounds()
     rows = []
     for series in SERIES_ORDER:
@@ -872,15 +971,16 @@ def corrected_table(filename: str = "PhenotypicActivity") -> pd.DataFrame:
         corrected = read_corrected(series, filename)
         views = [(label(series), authors, corrected)]
         if series == "original_full":
-            same = lambda d: d[d["Metadata_broad_sample"].isin(sc | {"control"})]
+            same = lambda d: d[d["Metadata_broad_sample"].isin(sc)]
             views.append((f"{label(series)}, same 30", same(authors), same(corrected)))
         for name, a, c in views:
-            rows.append({"series": name, "rows": len(a),
+            a, c = compounds_only(a), compounds_only(c)
+            rows.append({"series": name, "compounds": len(a),
                          ("median mAP", "authors' version"): a["mean_average_precision"].median(),
                          ("median mAP", "corrected"): c["mean_average_precision"].median(),
                          ("% p < 0.05", "authors' version"): (a["corrected_p_value"] < 0.05).mean() * 100,
                          ("% p < 0.05", "corrected"): (c["corrected_p_value"] < 0.05).mean() * 100})
-    table = pd.DataFrame(rows).set_index(["series", "rows"])
+    table = pd.DataFrame(rows).set_index(["series", "compounds"])
     table.columns = pd.MultiIndex.from_tuples(table.columns)
     return table.round({c: (2 if c[0] == "median mAP" else 1) for c in table.columns})
 

@@ -94,10 +94,37 @@ def subset_wells(dataset: str) -> pd.DataFrame:
     return pd.DataFrame(both, columns=["Metadata_Batch", "Metadata_Well"])
 
 
+# Deviation D-36-1 (docs/downstream_deviations.md, decided 2026-12-16): at IMTM the published rows
+# labelled B1001 R4 are plate B1007 R4 and vice versa (wet-lab swap, Gallery README
+# IMTM/images/2022_03_31_Batch6_HepG2/images/README.txt; images corrected 2026-02-19, after the
+# profiles were made). Our R4 images match published B1007 R4 (cell counts r 0.98 vs 0.12; all 54
+# wells match best at the same B1007 well). "Original (full), B1001 wells" therefore takes the
+# measurements of published B1007 R4 (same well) for IMTM B1001 R4, keeping B1001's layout
+# (compound, concentration). Original (full) itself keeps the published files unchanged.
+SWAPPED = {"IMTM_HepG2": ("R4", "B1007")}  # dataset -> (batch, plate whose rows hold B1001's cells)
+LAYOUT = ["Metadata_EOS", "Metadata_Concentration", "Metadata_Plate", "Metadata_Batch", "Metadata_Partner",
+          "Metadata_Well"]
+
+
+def unswap(full: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """B1001 rows of a published well-level table with the IMTM R4 swap undone (D-36-1)."""
+    b1001 = full[full["Metadata_Plate"].astype(str) == PLATE]
+    if dataset not in SWAPPED:
+        return b1001
+    batch, other = SWAPPED[dataset]
+    swapped = b1001["Metadata_Batch"] == batch
+    layout = [c for c in LAYOUT if c in full.columns]
+    measured = [c for c in full.columns if c not in layout]
+    source = full[(full["Metadata_Plate"].astype(str) == other) & (full["Metadata_Batch"] == batch)]
+    fixed = b1001.loc[swapped, layout].merge(source[["Metadata_Well"] + measured], on="Metadata_Well", how="inner")
+    return pd.concat([b1001[~swapped], fixed[full.columns]], ignore_index=True)
+
+
 def restrict_to_subset(full: pd.DataFrame, dataset: str) -> pd.DataFrame:
-    """Published rows of plate B1001 for the wells both subsets have (like-with-like series)."""
+    """Published rows of plate B1001 for the wells both subsets have (like-with-like series); at
+    IMTM with the R4 plate swap undone (D-36-1)."""
     wells = subset_wells(dataset).assign(_keep=True)
-    out = full[full["Metadata_Plate"].astype(str) == PLATE].merge(
+    out = unswap(full, dataset).merge(
         wells, on=["Metadata_Batch", "Metadata_Well"], how="inner")
     return out.drop(columns="_keep")[full.columns].reset_index(drop=True)
 
@@ -108,6 +135,25 @@ def load(series: str, dataset: str, name: str = "norm.csv") -> pd.DataFrame:
     if series == FULL_B1001:
         df = restrict_to_subset(df, dataset)
     return df
+
+
+ANNOTATION = ZENODO / "annotations" / "2023-05-23_Annotation_Bioactives_U2OS_Corrected.csv"
+
+
+def library_compounds(series: str, dataset: str) -> set[str]:
+    """The compounds a series should have (deviation note D-36-3): Original (full) the whole library
+    (the authors' annotation file, as in 5_Missing_Toxicity); the other series the compounds of the
+    subset design (published B1001 wells of the test FOV list)."""
+    if series == FULL:
+        return set(pd.read_csv(ANNOTATION, usecols=["Metadata_EOS"])["Metadata_EOS"])
+    fov = pd.concat([pd.read_csv(TEST_FOVS / f"allsites_{line}_test" / "test_fovs.csv",
+                                 usecols=["plate_id", "well"]) for line in ["HepG2", "U2OS"]])
+    fov = fov[fov["plate_id"].str.rsplit("_", n=2).str[0] == dataset]
+    design = pd.DataFrame({"Metadata_Batch": fov["plate_id"].str.split("_").str[-1], "Metadata_Well": fov["well"]})
+    full = pd.read_csv(latest(INPUT_PATH[FULL], f"{dataset}_norm.csv"),
+                       usecols=["Metadata_Plate", "Metadata_Batch", "Metadata_Well", "Metadata_EOS"])
+    full = full[full["Metadata_Plate"].astype(str) == PLATE].merge(design.drop_duplicates(), how="inner")
+    return set(full["Metadata_EOS"])
 
 
 def missing_wells() -> pd.DataFrame:

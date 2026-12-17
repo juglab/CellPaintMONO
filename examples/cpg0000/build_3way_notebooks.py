@@ -65,6 +65,16 @@ random). The subsets were profiled with the authors' recipe settings
 (`configs/profiling/cpg0000/cpg0000.yml`, pycytominer 36241269): per-well mean, annotate,
 `mad_robustize` to the plate's negative controls, feature selection over all subset plates of the
 design together (as the authors did over their whole batch).
+
+**Feature list of the analyses** (deviation D-00-1 in `docs/downstream_deviations.md`, 2026-12-16):
+Original (full) reads the published 904 features unchanged. Original (full), subset wells,
+Original (subset) and MicroSplit (subset) all read **one shared list**: the published features that
+both subsets measure and that are finite in every subset well (598; brightfield and the two extra
+z-planes are not imaged in the subsets), from the subsets' `normalized_negcon` profiles. Before, each
+subset used its own feature selection (`gene_subset`: 1,270 vs 1,393 features, 985 shared;
+`random_wells`: 1,291 vs 1,101, 850 shared), so the two subsets were not compared on the same
+features. The subsets' own selection is still in their `*_feature_select_negcon_batch` files and is
+compared in `2.generate-map-figure_3way.ipynb`.
 '''
 
 SETUP = '''
@@ -114,6 +124,8 @@ Changes (all outside the authors' cells):
 3. **empty matching steps are skipped** instead of stopping the loop: in the subsets some
    matching steps have no pair at all (listed in section 5); the authors' loop would stop at the
    first one and lose the later groups. Steps with pairs run unchanged.
+4. **the feature list** of every series except Original (full): the shared published list (see
+   below), not each subset's own selection.
 '''),
         md(SERIES_MD),
         code(SETUP),
@@ -220,7 +232,7 @@ The authors' `benchmark/1.1.calculate-map-cp-orf-same.ipynb` and
 `1.2.calculate-map-cp-orf-different.ipynb` (Extended Data Fig. 1), run once per series for the
 `gene_subset` design (5 ORFs per cell line: ATM, GPR119, LPAR1, PNLIP, VEGFA, plus control ORFs
 on the plates). Same changes as in `1.0.calculate-map-cp_3way.ipynb`: which profiles are read,
-and the copairs seed (0, the same for every series; spread over seeds 0–9 below). The figure is
+their feature list, and the copairs seed (0, the same for every series; spread over seeds 0–9 below). The figure is
 in `2.generate-map-figure_3way.ipynb`.
 
 With a handful of ORFs this is a category (b) result: it runs, but the numbers rest on very few
@@ -285,8 +297,8 @@ the cosine similarity of every compound to every gene's CRISPR and ORF profile, 
 compound–target pairs lie beyond the 5th / 95th percentile of the pairs with different targets
 (the null). Fig 5a: the same for ORF vs CRISPR of the same gene. No randomness: no seed needed.
 
-Changes: which profiles are read (one series at a time); the figures are redrawn with the series
-side by side. The authors' figure cells are not run (they draw one series).
+Changes: which profiles are read (one series at a time) and their feature list (see Series
+below); the figures are redrawn with the series side by side. The authors' figure cells are not run (they draw one series).
 '''),
         md(SERIES_MD),
         code(SETUP + '''
@@ -385,18 +397,19 @@ per panel lie above the 95th percentile and 4 % below the 5th (Fisher p < 1e-6 i
 as in the paper).
 
 Our subset holds 44 such pairs per panel (one pair = 2.3 %), so single pairs move these numbers.
+All three subset series use the same 598 features (D-00-1, updated 2026-12-16).
 
 - **Same wells, full images** (Original (full), subset wells): the positive lean is there and even
-  stronger for CRISPR: A549 22.7 % above vs 0 % below (p = 0.001), U2OS 15.9 % vs 0 % (p = 0.01);
-  ORF 11.4 % vs 4.5 % (A549) and 6.8 % vs 0 % (U2OS), not significant.
-- **Original (subset)**: a weaker lean remains for CRISPR: A549 9.1 % above vs 2.3 % below, U2OS
-  13.6 % vs 2.3 % (p = 0.36 and 0.11); ORF 2.3 % vs 2.3 % and 4.5 % vs 2.3 %.
-- **MicroSplit (subset)**: no lean: A549 CRISPR 2.3 % above vs 9.1 % below, U2OS 6.8 % vs 4.5 %;
-  ORF 4.5 % vs 6.8 % and 2.3 % vs 0 % (all p >= 0.36).
+  stronger for CRISPR: A549 22.7 % above vs 0 % below (p = 0.001), U2OS 15.9 % vs 2.3 % (p = 0.06);
+  ORF 13.6 % vs 6.8 % (A549) and 11.4 % vs 2.3 % (U2OS), not significant.
+- **Original (subset)**: a weaker lean remains: CRISPR A549 11.4 % above vs 2.3 % below, U2OS
+  6.8 % vs 0 % (p = 0.20 and 0.24); ORF 6.8 % vs 2.3 % and 2.3 % vs 2.3 %.
+- **MicroSplit (subset)**: mixed: CRISPR A549 2.3 % above vs 6.8 % below (no lean), U2OS 13.6 % vs
+  4.5 % (a lean, p = 0.27); ORF 2.3 % vs 11.4 % and 2.3 % vs 0 %.
 
-So the same 44 pairs show the paper's effect with the full 9 fields, a weaker version with our 2
-raw fields, and none with MicroSplit. None of the subset numbers differs from chance on its own,
-so this is a hint, not a result.
+So the same 44 pairs show the paper's effect with the full 9 fields and a weaker version in both
+subsets, in different panels (Original (subset) A549, MicroSplit (subset) U2OS). None of the subset
+numbers differs from chance on its own, so this is a hint, not a result.
 '''),
         md('''
 ## Fig 5a, three-way
@@ -425,10 +438,11 @@ display(percent_table(thr_oc))
 **What Fig 5a shows, in plain words.** Each point compares the ORF (more of the gene) with the
 CRISPR guide (less of the gene) of the same gene. The paper finds them mostly unrelated, with a
 slight positive tilt. Median cosine similarity, A549 / U2OS: Original (full) 0.05 / 0.09 over 640
-pairs each; on our 20 pairs per cell line: Original (full), subset wells -0.02 / 0.10, Original
-(subset) 0.12 / 0.15, MicroSplit (subset) 0.19 / 0.11. All are close to zero, as in the paper; the
+pairs each; on our 20 pairs per cell line: Original (full), subset wells -0.04 / 0.09, Original
+(subset) 0.13 / 0.18, MicroSplit (subset) 0.18 / 0.11. All are close to zero, as in the paper; the
 differences between series are within what 20 pairs can show. The percentages in the last table
 are the authors' Fig 5a numbers, which (in their code) come from the compound–gene pairs of
+Fig 5b, see the note above.
 Fig 5b, see the note above.
 '''),
     ]
@@ -495,6 +509,12 @@ comes from the "copy of another feature" rule, which keeps one feature out of ea
 near-copies, so a small change in the data swaps which one survives (tables below). The
 published data keep 904 features; 302 of them come from brightfield or the two extra focus planes,
 which our runs do not image, leaving 602 we could have kept; of those the subsets keep 446–519.
+
+**The analyses below do not use these own lists** (deviation D-00-1, 2026-12-16): Fig 4 and 5 read
+all three subset series (Original (full), subset wells; Original (subset); MicroSplit (subset)) on
+one list, the 598 published features both subsets measure with a finite value in every well, so
+that the two subsets are compared on the same features. Original (full) keeps the 904 published
+features. This table only shows how far the two subsets' own selections would have diverged.
 '''),
         code('''
 for design, r in fs.items():
@@ -621,17 +641,19 @@ which the answer is a clear yes (q < 0.05).
 - **Full data, all reagents** (as in the paper): 53 % on average over the 12 groups (compounds
   66–95 %, CRISPR 47–68 %, ORF 4–37 %), with a spread over seeds 0–9 of at most 2.6 points per group.
 - **Same wells, full images** (Original (full), subset wells; the fair reference for the subsets):
-  50 % in `gene_subset` and 63 % in `random_wells`.
-- **Original (subset)**: 15 % and 22 %.
-- **MicroSplit (subset)**: 13 % and 15 %.
+  51 % in `gene_subset` and 65 % in `random_wells`.
+- **Original (subset)**: 18 % and 25 %.
+- **MicroSplit (subset)**: 17 % and 16 %.
 
-So with the same wells and the same 8 negative controls per plate, going from the 9 published
-fields to our 2 raw fields (and our CellProfiler run) loses most of the signal: from about half of
-the reagents to one in five. MicroSplit loses a little more on top (1.4 and 6.6 points), much less
-than the first step. In each group one reagent is worth 9–20 points, so differences of one or two
-reagents between the two subsets are within noise; the seed changes the subsets' numbers by at
-most one reagent (e.g. 0–10 % for A549 long CRISPR). Median mAP tells the same story (subset wells
-0.82 / 0.87, Original (subset) 0.53 / 0.51, MicroSplit (subset) 0.46 / 0.51). ORFs are hard to
+All three subset series use the same 598 published features (D-00-1, 2026-12-16; before, each
+subset used its own selection: 15 % / 22 % and 13 % / 15 %). So with the same wells and the same 8
+negative controls per plate, going from the 9 published fields to our 2 raw fields (and our
+CellProfiler run) loses most of the signal: from about half of the reagents to about one in five.
+MicroSplit loses a little more on top (0.7 and 8.2 points), much less than the first step. In each
+group one reagent is worth 9–20 points, so differences of one or two reagents between the two
+subsets are within noise; the seed changes the subsets' numbers by at most one reagent. Median mAP
+tells the same story (subset wells 0.82 / 0.87, Original (subset) 0.59 / 0.53, MicroSplit (subset)
+0.49 / 0.52). ORFs are hard to retrieve in every series, as in the paper.
 retrieve in every series, as in the paper.
 '''),
         md('''
@@ -670,10 +692,11 @@ fig4c.show()
 **In plain words.** Fig 4b and 4c ask whether different reagents with the same target look alike.
 In the full data this is rare (paper: 5–25 % of compounds, 7–17 % of CRISPR guides; compound to
 gene 0–8 %). Only reagents that passed replicate retrieval enter, so in the subsets almost nothing
-is left: Original (subset) has 1–2 target genes in 2 of the 8 Fig 4b groups and MicroSplit
-(subset) 1 gene in one group; Fig 4c has 1–2 genes per series in a few panels, none retrieved. On
-the same wells with the full images (Original (full), subset wells) 3–5 genes per group remain.
-These panels cannot tell the series apart; they show that the subsets are too small for this
+is left: Original (subset) has target genes in 2 of the 8 Fig 4b groups (1 and 4 genes) and
+MicroSplit (subset) in 2 groups (1 and 3 genes); Fig 4c has 1–3 genes per series in a few panels,
+none retrieved. On the same wells with the full images (Original (full), subset wells) 3–4 genes per
+group remain. These panels cannot tell the series apart; they show that the subsets are too small
+for this question.
 question.
 '''),
         code('''
@@ -714,8 +737,9 @@ tw.summary_long(orf, ["Cell", "time", "position"], design)
 that part of what makes them look alike is the position itself: retrieved when the replicates
 share the position ("Same": 23–43 % in the full data) but rarely when only replicates in other
 positions count ("Different": 2–24 %). With 5 ORFs (10 wells per group) the subsets show the same
-direction: "Same" 30–60 % on the same wells with full images, 10–30 % in Original (subset) and
-0–30 % in MicroSplit (subset); "Different" 0–20 % in every series. Per group one ORF is 10–20
+direction on the same wells with full images ("Same" 40–60 %, "Different" 0–20 %). In the subsets
+it is less clear: "Same" 0–40 % in both Original (subset) and MicroSplit (subset), "Different"
+0–40 % (Original (subset)) and 0–20 % (MicroSplit (subset)). Per group one ORF is 10–20
 points; seeds 0–9 do not change these numbers.
 '''),
         md('''
@@ -906,7 +930,8 @@ pio.renderers.default = "notebook_connected+plotly_mimetype"
 
 Data: `1.0.calculate-map-cp_3way.ipynb` (tables), `2.generate-map-figure_3way.ipynb` (source table).
 Reagents retrieved (q < 0.05), mean over the 12 groups: Original (full) 53 %; Original (subset)
-15 % (`gene_subset`) and 22 % (`random_wells`); MicroSplit (subset) 13 % and 15 %.
+18 % (`gene_subset`) and 25 % (`random_wells`); MicroSplit (subset) 17 % and 16 % (both subsets on
+the same 598 published features, D-00-1).
 '''),
         code('''
 WIDTH_MM, HEIGHT_MM = 180, 120
@@ -929,7 +954,7 @@ for design in tw.DESIGNS:
 Data: `4.visualize-similarities_3way.ipynb` (pairs); the null thresholds (dotted) are computed
 here once with the authors' code and cached in `three_way/gene_subset/fig5b_thresholds.csv`.
 Pairs above the 95th percentile, CRISPR A549 / U2OS: Original (full) 8 / 10 %, Original (subset)
-9 / 14 %, MicroSplit (subset) 2 / 7 % (44 pairs per subset panel).
+11 / 7 %, MicroSplit (subset) 2 / 14 % (44 pairs per subset panel).
 '''),
         code('''
 WIDTH_MM, HEIGHT_MM = 180, 120

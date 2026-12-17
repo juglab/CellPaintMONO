@@ -15,9 +15,10 @@ A2 reference for this dataset.
 pycytominer version: not stated anywhere. From re-running the phase rule (see
 `REPRODUCTION_CHECK.md`), the authors used a 1.x release before 1.7 (1.0.1 to 1.6.1 give their file
 up to 3 swaps between identical columns; 0.2.0 drops one extra feature; 1.7.x stops with an error).
-The Gallery `_normalized_feature_select_negcon_batch` files themselves could not be remade from
-`_normalized_negcon` with the default feature_select settings in any version (about 2,000 features
-kept vs the published 590–703), so the recipe settings used for them are unknown.
+The Gallery `_normalized_feature_select_negcon_batch` files themselves are remade exactly by the
+authors' recipe config in their pycytominer (36241269), selection over the whole batch (same
+features in the same order, values identical; A2, `REPRODUCTION_CHECK.md` section 4, updated
+2026-12-16). The default feature_select settings do not remake them (about 2,000 features kept).
 
 Categories: **(a)** runs on our subsets; **(b)** runs, but the subset is too small or the code
 assumes the full plate; **(c)** needs data the subsets do not have (4 h / 24 h live plates).

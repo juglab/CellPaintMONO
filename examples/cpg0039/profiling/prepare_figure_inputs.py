@@ -21,6 +21,8 @@ import pycytominer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "original_notebooks"))
 from scripts_notebooks_fossa.pycombat_umap import combat_util  # noqa: E402  (the authors' helper)
+sys.path.insert(0, os.path.join(HERE, ".."))
+import three_way_cpg0039 as tw  # noqa: E402  (AgNP plate 211008 controls, deviation D-39-1)
 
 PUB = "/project/cell_paint_mono/cpg0039-garcia-fossa-livecellpainting/unicamp/workspace/profiles"
 PROFILES = "/project/cell_paint_mono/downstream_reproduction/cpg0039/profiles"
@@ -40,9 +42,10 @@ def normalized(which, series, batch, plates):
 def select_and_correct(df, out_stem):
     """The authors' feature selection (cell 28), then pyComBat by plate (rows grouped by plate)."""
     selected = pycytominer.feature_select(df, operation=OPS, outlier_cutoff=500)
-    # pyComBat refuses blanks, and a subset well can lack an object type entirely (no vesicles in
-    # DILI etoposide B9/B10 of 220607), which drop_na_columns keeps (it allows 5% blanks). Those
-    # features are left out here, keeping all wells.
+    # pyComBat refuses blanks. drop_na_columns allows 5 % blanks, so a feature blank in a few wells
+    # survives selection: e.g. 11 vesicle Zernike features of DILI etoposide B9/B10 of 220607 in
+    # Original (subset) (no cell there had every vesicle's Zernike value; the wells do have
+    # vesicles). Those features are left out here, keeping all wells.
     feats = [c for c in selected.columns if c.startswith(("Cells_", "Cytoplasm_", "Nuclei_"))]
     blank = [c for c in feats if selected[c].isna().any()]
     if blank:
@@ -61,7 +64,8 @@ def select_and_correct(df, out_stem):
 def agnp(series):
     pub = pd.read_csv(f"{PUB}/2021_10_08_AgNPViability/2_FeatSelect_negconNonTrAndAgNP.csv", usecols=["Metadata_Plate"])
     plates = list(dict.fromkeys(pub["Metadata_Plate"]))
-    df = normalized("agnp", series, "2021_10_08_AgNPViability", plates)
+    # Deviation D-39-1: plate 211008 normalised to its Non-treated + lowest-Ag100 wells
+    df = pd.concat([tw.agnp_normalized(series, p) for p in plates], ignore_index=True)
     out = f"{OUT}/{series}/2021_10_08_AgNPViability"
     os.makedirs(out, exist_ok=True)
     n = select_and_correct(df, f"{out}/2_FeatSelect_negconNonTrAndAgNP")

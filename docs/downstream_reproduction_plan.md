@@ -269,7 +269,7 @@ link in `claude/<dataset>/analyses/from_raw/published_*/` (the maintainer script
 | # | Question | Decision (2026-12-11) |
 |---|---|---|
 | D1 | What is Original (full)? | **Decided:** exactly the published profiles. A check (notebook only) restricts them to our feature set, to show how much the missing channels alone change. |
-| D2 | Feature selection on the subsets | **Decided:** each series runs the paper's own feature selection, unchanged, at the same point in the pipeline as the paper. Then a new **feature-selection comparison** (task B9) checks whether Original (subset) and MicroSplit (subset) kept the same features (expected: nearly the same), and compares both with Original (full). Notebooks get extra cells with the table. |
+| D2 | Feature selection on the subsets | **Superseded for the main notebooks on 2026-12-14 / 2026-12-16** (main notebooks read the subsets on the published feature list, one shared list for both subsets; own selection in `*_own_features` notebooks; see `docs/downstream_deviations.md`). Originally decided: each series runs the paper's own feature selection, unchanged, at the same point in the pipeline as the paper. Then a new **feature-selection comparison** (task B9) checks whether Original (subset) and MicroSplit (subset) kept the same features (expected: nearly the same), and compares both with Original (full). Notebooks get extra cells with the table. |
 | D3 | Cell counts with fewer fields | **Decided:** two versions of each cell-count figure: as measured, and scaled to a whole well (× fields per well / fields imaged). |
 | D4 | UMAP / HDBSCAN | **Decided:** fit the map on Original (full), place both subsets into it (as in the mock-ups). |
 | D5 | cpg0039 Fig 4 | **Decided:** Original (full) = all 5 DILI plates (the authors' published CellProfiler data); the two subsets come from the 3 imaged plates. The write-up states that the raw images of 231006/231011 are missing (the authors confirmed they could not find them). A side check restricts Original (full) to the 3 plates, so a difference can be traced to the 2 extra plates or to the images. Checked: the Gallery has images only for 220607, 220608, 220617; the 2023 plates 231006/231011 exist only as per-cell databases (`profiles/2022_06_07_DILI/*.db`) and profiles. Images could only come from the authors. |
@@ -402,9 +402,11 @@ and adapted to three series.
   wells, largest difference 1e-10); the backend mean files do not. Feature selection +
   pyComBat by plate (the authors' `combat_util.pycombat_generator`) on the published joined
   table remakes the published `_feature_selected_pycombat.csv` (456 of 456 features, values to
-  4e-8). Subsets: 2 etoposide wells of 220607 (B9, B10) have no vesicles in any cell, leaving 11
-  vesicle-shape features blank; pyComBat refuses blanks, so features blank in any well are left
-  out before it (listed per series in `*_blank_features.csv`).
+  4e-8). Subsets: in Original (subset), 11 vesicle-shape (Zernike) features are blank in 2 etoposide
+  wells of 220607 (B9, B10). The wells do have vesicles (5,864 and 6,373); a cell's mean vesicle
+  Zernike is blank if any of its vesicles has no Zernike value, and in B9/B10 no cell had a
+  complete set (corrected 2026-12-16; earlier text said "no vesicles"). pyComBat refuses blanks, so
+  features blank in any well are left out before it (listed per series in `*_blank_features.csv`).
 - **cpg0036 cell filter**: the HBOS filter (Methods) is fitted on the 2,977 features of the
   published per-well files; our CellProfiler tables have 35 more (positions, object numbers,
   parent/child links), left out first. Plate FMP HepG2 B1001 R1 (original subset): 23,890 cells,

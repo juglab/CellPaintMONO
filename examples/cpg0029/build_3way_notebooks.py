@@ -312,7 +312,7 @@ explains the dots (1 = perfectly).
   90 (full), 3 of 30 (Original subset), 7 of 30 (MicroSplit); distinctiveness 20 of 90, 5 of 30, 9 of 30.
 - On the raw subset images the two protocols agree about as well as in the full data (activity a
   little less, distinctiveness more). On the MicroSplit predictions they agree less: MicroSplit lowers
-  the mAP on the ChromaLive-exposed plate (median activity 0.72 against 0.96 for the raw subset images),
+  the mAP on the ChromaLive-exposed plate (median activity 0.73 against 0.97 for the raw subset images),
   so dots fall below the diagonal.
 - With 30 dots instead of 90, one or two far-off compounds move r² a lot; mAP and r² do not depend on
   a random seed.
@@ -372,13 +372,13 @@ other compounds instead of 89, so the task itself is different.
 ## In plain words (Supp Fig 3)
 
 How many compounds count as "detected" (corrected p below the threshold) when the threshold gets
-stricter. Percent of each series' own compounds (90 or 30; the activity files also count the DMSO
-group, as the authors' do); numbers with seed 2, the bands show seeds 0–9.
+stricter. Percent of each series' own compounds (90 or 30; the DMSO group row is not counted,
+D-29-1 in `docs/downstream_deviations.md`); numbers with seed 2, the bands show seeds 0–9.
 
 | p < 0.05 | Standard CP | CP + MitoBrilliant | CP + Phalloidin 400LS | Std CP after ChromaLive | ChromaLive + Hoechst |
 |---|---|---|---|---|---|
-| Activity: Original (full) | 66.7 | 67.8 | 63.3 | 65.6 | 64.4 |
-| Activity: Original (full), same 30 | 66.7 | 70.0 | 63.3 | 70.0 | 56.7 |
+| Activity: Original (full) | 66.7 | 67.8 | 63.3 | 65.6 | 63.3 |
+| Activity: Original (full), same 30 | 66.7 | 70.0 | 63.3 | 70.0 | 53.3 |
 | Activity: Original (subset) | 70.0 | 63.3 | 70.0 | 66.7 | 36.7 |
 | Activity: MicroSplit (subset) | 66.7 | 66.7 | 66.7 | 43.3 | 43.3 |
 | Distinctiveness: Original (full) | 73.3 | 70.0 | 72.2 | 68.9 | 78.9 |
@@ -387,7 +387,7 @@ group, as the authors' do); numbers with seed 2, the bands show seeds 0–9.
 | Distinctiveness: MicroSplit (subset) | 70.0 | 66.7 | 66.7 | 60.0 | 40.0 |
 
 - The three Standard CP-type plates look alike in all series. Two clear differences: ChromaLive +
-  Hoechst drops to about 37–43 % in both subsets (full data 57–79 %), so that is the subset (12 DMSO
+  Hoechst drops to about 37–43 % in both subsets (full data 53–79 %), so that is the subset (12 DMSO
   wells, 4 of 9 fields), not MicroSplit; and on Standard CP after ChromaLive MicroSplit alone drops
   (activity 43 % against 67 %; at p < 0.001 only 13 % against 47 %).
 - The seed matters at the strict thresholds: in the subsets one compound is 3.3 points, and at
@@ -396,11 +396,11 @@ group, as the authors' do); numbers with seed 2, the bands show seeds 0–9.
   distinctiveness: 40–63 %). At p < 0.05 it is at most 7 points.
 - With the authors' function unchanged (÷ 90) the subsets show a third of these values (e.g. Standard
   CP activity 23.3 %); that is the fixed 90 in their code, not a result.
-- Our Original (full) activity panel differs from the paper's by up to 4.4 points, because the
+- Our Original (full) activity panel differs from the paper's by up to 4.5 points, because the
   authors' published `_wrt_Control_woNAN` p values cannot be remade exactly (`REPRODUCTION_CHECK.md`
   3.2); the published-file table above reproduces their `fraction_retreived.csv`.
-- The activity percentages here are of 30 (or 90) compounds; `PhenotypicActivity_3way.ipynb` divides
-  by 31 (or 91) rows including the DMSO group, so its numbers are slightly lower (e.g. 67.7 vs 70.0).
+- All notebooks now give these percentages of the compounds only (before 2026-12-16 the
+  `PhenotypicActivity_3way` tables divided by 31 or 91 rows including the DMSO group).
 """,
     "counts": """
 ## In plain words (Supp Table 2)
@@ -683,14 +683,17 @@ for series in SERIES_ORDER:
         md("""
 ## 3. Per the series' own number of compounds, and the seed
 
-`# CellPaintMONO:` the authors' percentages × 90 / n, with n = 90 (full) or 30 (subsets); the full
-values are unchanged. Next to them the range over seeds 0–9, and Original (full) counted over the
-subsets' 30 compounds only (same compounds; its p values from the run over all 90).
+`# CellPaintMONO:` % of each series' own compounds, n = 90 (full) or 30 (subsets), counting
+compounds only (deviation D-29-1, `docs/downstream_deviations.md`). The authors' function divides by
+a fixed 90 and also counts the DMSO group row when it passes, so their Original (full) values can be
+one row (1.1 points) higher; their exact values are plotted as the published line in section 4.
+Next to them the range over seeds 0–9, and Original (full) counted over the subsets' 30 compounds
+only (same compounds; its p values from the run over all 90).
 """),
         code("""
-# CellPaintMONO: rescale the authors' fixed denominator (90) to the series' own compound count
-per_n = {m: {s: t * 90 / tw.N_COMPOUNDS[s] for s, t in tables.items()}
-         for m, tables in [("Activity", combined_threshold_df), ("Distinctiveness", combined_threshold_trmt_df)]}
+# CellPaintMONO: % of the series' own compounds (90 or 30), DMSO group row not counted
+per_n = {m: {s: tw.threshold_table(s, fn, thresholds) for s in SERIES_ORDER}
+         for m, fn in [("Activity", 'wrt_Control_woNAN'), ("Distinctiveness", 'Distinctiveness')]}
 spread = {"Activity": pd.concat([tw.threshold_spread(s, 'wrt_Control_woNAN', thresholds) for s in SERIES_ORDER]),
           "Distinctiveness": pd.concat([tw.threshold_spread(s, 'Distinctiveness', thresholds) for s in SERIES_ORDER])}
 panels = {m: tw.fraction_long(per_n[m], spread[m]) for m in per_n}
@@ -705,9 +708,17 @@ for m in panels:
     t["Original (full), same 30 compounds"] = same30[m].set_index(["dataset", "threshold"])["percent"].round(1)
     print(m); display(t.reindex(tw.DYE_ORDER, level=0))
 """),
-        md("## 4. Supp Fig 3, three-way"),
+        md("""
+## 4. Supp Fig 3, three-way
+
+Dashed black: the published values (the authors' function on their published files, as printed in
+the paper; deviation D-29-3). Solid green: our re-run of Original (full), whose activity p values
+differ slightly from the published ones (`REPRODUCTION_CHECK.md` 3.2).
+"""),
         code("""
-fig = tw.fraction_figure(panels, "Compounds retrieved at four p thresholds (Supp Fig 3)", same30)
+published_lines = {"Activity": tw.published_threshold_long('wrt_Control_woNAN', thresholds, different_threshold_metric),
+                   "Distinctiveness": tw.published_threshold_long('Distinctiveness', thresholds, different_threshold_metric)}
+fig = tw.fraction_figure(panels, "Compounds retrieved at four p thresholds (Supp Fig 3)", same30, published_lines)
 fig.show()
 """),
         md(NOTES.get("supp3", "")),
@@ -1036,27 +1047,27 @@ NOTES_PUBLISHED = {
 ## In plain words (Fig 4, published feature list)
 
 Activity = can a compound's wells be told apart from the DMSO wells (mAP 1 = always). Median mAP
-over the same 30 compounds (Original (full) over its 30 matching compounds):
+over the same 30 compounds (Original (full) over its 30 matching compounds); the DMSO group row is
+not counted (numbers updated 2026-12-16, `docs/downstream_deviations.md` D-29-1, D-29-2):
 
 | Dye set | Original (full) | Original (subset) | MicroSplit (subset) | (own features: subset / MicroSplit) |
 |---|---|---|---|---|
-| Standard CP | 1.00 | 1.00 | 1.00 | 1.00 / 0.93 |
+| Standard CP | 1.00 | 1.00 | 1.00 | 1.00 / 0.97 |
 | CP + MitoBrilliant | 1.00 | 1.00 | 1.00 | 1.00 / 1.00 |
-| CP + Phalloidin 400LS | 1.00 | 1.00 | 0.96 | 1.00 / 0.93 |
-| Standard CP after ChromaLive | 0.87 | 0.96 | 0.71 | 0.96 / 0.72 |
-| ChromaLive + Hoechst | 0.55 | 0.52 | 0.50 | 0.52 / 0.50 |
+| CP + Phalloidin 400LS | 1.00 | 1.00 | 0.98 | 1.00 / 0.95 |
+| Standard CP after ChromaLive | 0.88 | 0.99 | 0.71 | 0.97 / 0.73 |
+| ChromaLive + Hoechst | 0.58 | 0.57 | 0.51 | 0.56 / 0.52 |
 
-- On the published feature list the subsets lose only image-quality and a few correlation features
-  that are blank in some wells (Original (subset) 0–18 per plate, MicroSplit (subset) 5–18).
+- Both subsets use one feature list: a published feature is left out of both if either subset has
+  it blank or infinite in some well (5–19 per plate; mostly image-quality and correlation features
+  that do not vary over the 12 DMSO wells).
 - Results hardly change against each subset's own feature selection; the main difference stays:
-  MicroSplit lowers activity on Standard CP after ChromaLive (0.71 against 0.96; 45 % of compounds
-  with p < 0.05 against 68 %).
+  MicroSplit lowers activity on Standard CP after ChromaLive (0.71 against 0.99; 47 % of compounds
+  with p < 0.05 against 70 %).
 - **Found while doing this (the authors' method, kept unchanged):** the BR00122249 file
   (ChromaLive + Hoechst) was saved with its row number as an extra column, and the authors' copairs
   function uses every non-metadata column as a feature, so the row number (0–383) is part of the
-  profile. Without that column, the published-data activity of ChromaLive + Hoechst would be median
-  0.98 instead of 0.66 (72.5 % instead of 63.7 % with p < 0.05); in Original (subset) 0.59 instead of
-  0.52. Checked in a scratch run only; all three series here keep the column, as the authors did.
+  profile. See the correction section below.
 """,
     "fig5": """
 ## In plain words (Fig 5, published feature list)
@@ -1067,16 +1078,16 @@ counted). Median mAP; Original (full) also over the subsets' 30 compounds:
 | Dye set | Original (full), 90 / same 30 | Original (subset) | MicroSplit (subset) | (own features: subset / MicroSplit) |
 |---|---|---|---|---|
 | Standard CP | 0.36 / 0.51 | 0.61 | 0.55 | 0.63 / 0.51 |
-| CP + MitoBrilliant | 0.37 / 0.46 | 0.59 | 0.59 | 0.67 / 0.65 |
+| CP + MitoBrilliant | 0.37 / 0.46 | 0.63 | 0.59 | 0.67 / 0.65 |
 | CP + Phalloidin 400LS | 0.46 / 0.50 | 0.62 | 0.52 | 0.64 / 0.36 |
-| Standard CP after ChromaLive | 0.32 / 0.47 | 0.51 | 0.28 | 0.45 / 0.29 |
+| Standard CP after ChromaLive | 0.32 / 0.47 | 0.55 | 0.28 | 0.45 / 0.29 |
 | ChromaLive + Hoechst | 0.26 / 0.24 | 0.25 | 0.25 | 0.24 / 0.25 |
 
 - The subsets score higher than the full data because each compound is compared with 29 others
   instead of 89.
 - With the published list, MicroSplit on Phalloidin 400LS comes much closer to the raw subset images
   (0.52 against 0.62; own features 0.36 against 0.64). On Standard CP after ChromaLive MicroSplit
-  stays far lower (0.28 against 0.51), and only 37 % of its compounds reach p < 0.05 (raw subset 67 %).
+  stays far lower (0.28 against 0.55), and only 37 % of its compounds reach p < 0.05 (raw subset 67 %).
 """,
     "fig8": """
 ## In plain words (Fig 8, published feature list)
@@ -1086,12 +1097,12 @@ live with ChromaLive (up). r² = how well one straight line explains the dots (1
 
 | r² | Original (full), 90 | Original (full), same 30 | Original (subset) | MicroSplit (subset) | (own features: subset / MicroSplit) |
 |---|---|---|---|---|---|
-| Activity (8A) | 0.835 (paper 0.835) | 0.809 | 0.599 | 0.515 | 0.643 / 0.485 |
-| Distinctiveness (8B) | 0.560 (paper 0.559) | 0.481 | 0.571 | 0.256 | 0.695 / 0.396 |
+| Activity (8A) | 0.835 (paper 0.835) | 0.809 | 0.561 | 0.515 | 0.643 / 0.485 |
+| Distinctiveness (8B) | 0.560 (paper 0.559) | 0.481 | 0.597 | 0.256 | 0.695 / 0.396 |
 
 - On the raw subset images the two protocols agree about as well as in the full data for
-  distinctiveness and somewhat less for activity. On the MicroSplit predictions they agree less,
-  above all for distinctiveness (0.26): 11 of 30 compounds differ by 0.3 or more (raw subset 5 of 30,
+  distinctiveness and less for activity. On the MicroSplit predictions they agree less,
+  above all for distinctiveness (0.26): 11 of 30 compounds differ by 0.3 or more (raw subset 4 of 30,
   full data 20 of 90).
 - mAP and r² do not depend on a random seed; with 30 dots one or two compounds move r² a lot.
 """,
@@ -1100,12 +1111,12 @@ live with ChromaLive (up). r² = how well one straight line explains the dots (1
 
 | r² (Standard CP against ...) | Original (full) | Original (full), same 30 | Original (subset) | MicroSplit (subset) | (own features: subset / MicroSplit) |
 |---|---|---|---|---|---|
-| Activity: CP + MitoBrilliant | 0.856 | 0.808 | 0.653 | 0.642 | 0.672 / 0.588 |
-| Activity: CP + Phalloidin 400LS | 0.822 | 0.883 | 0.629 | 0.779 | 0.579 / 0.762 |
-| Activity: ChromaLive + Hoechst | 0.423 (paper 0.422) | 0.479 | 0.379 | 0.389 | 0.377 / 0.427 |
-| Distinctiveness: CP + MitoBrilliant | 0.727 | 0.828 | 0.776 | 0.676 | 0.877 / 0.736 |
-| Distinctiveness: CP + Phalloidin 400LS | 0.727 | 0.680 | 0.756 | 0.536 | 0.793 / 0.541 |
-| Distinctiveness: ChromaLive + Hoechst | 0.302 (paper 0.302) | 0.312 | 0.197 | 0.353 | 0.281 / 0.585 |
+| Activity: CP + MitoBrilliant | 0.856 | 0.808 | 0.655 | 0.642 | 0.672 / 0.588 |
+| Activity: CP + Phalloidin 400LS | 0.822 | 0.883 | 0.598 | 0.779 | 0.579 / 0.762 |
+| Activity: ChromaLive + Hoechst | 0.423 (paper 0.422) | 0.479 | 0.349 | 0.389 | 0.377 / 0.427 |
+| Distinctiveness: CP + MitoBrilliant | 0.727 | 0.828 | 0.772 | 0.676 | 0.877 / 0.736 |
+| Distinctiveness: CP + Phalloidin 400LS | 0.727 | 0.680 | 0.743 | 0.536 | 0.793 / 0.541 |
+| Distinctiveness: ChromaLive + Hoechst | 0.302 (paper 0.302) | 0.312 | 0.182 | 0.353 | 0.281 / 0.585 |
 
 - The paper's message, "MitoBrilliant and Phalloidin 400LS give nearly the same answers as Standard
   CP, ChromaLive + Hoechst clearly different ones", holds in Original (subset) for both measures and,
@@ -1120,8 +1131,8 @@ Each panel is one drug mechanism (MoA); dots are its compounds' activity mAP in 
 Most compounds sit at or near 1 in every series.
 
 - Median difference per compound from Original (full), dye sets in figure order: Original (subset)
-  0.00, 0.00, 0.00, 0.07, 0.09; MicroSplit (subset) 0.00, 0.00, 0.01, 0.06, 0.08.
-- Compounds off by 0.3 or more (of 30): Original (subset) 1, 2, 5, 1, 0; MicroSplit (subset) 1, 3, 3,
+  0.00, 0.00, 0.00, 0.04, 0.09; MicroSplit (subset) 0.00, 0.00, 0.01, 0.06, 0.08.
+- Compounds off by 0.3 or more (of 30): Original (subset) 2, 0, 5, 1, 0; MicroSplit (subset) 1, 3, 3,
   3, 0; MicroSplit against the raw subset images 0, 0, 0, 2, 0.
 - Own features gave nearly the same picture (MicroSplit off by 0.3 or more: 1, 4, 2, 4, 0).
 """,
@@ -1131,38 +1142,39 @@ Most compounds sit at or near 1 in every series.
 Same layout for distinctiveness; these values move more, partly because the subsets compare each
 compound with 29 others instead of 89.
 
-- Median difference per compound from Original (full): Original (subset) 0.05–0.10, MicroSplit
+- Median difference per compound from Original (full): Original (subset) 0.06–0.12, MicroSplit
   (subset) 0.09–0.10.
-- Compounds off by 0.3 or more (of 30), figure order: Original (subset) vs full 1, 2, 0, 2, 3;
-  MicroSplit vs full 3, 5, 3, 5, 2; MicroSplit vs Original (subset) 0, 2, 5, 8, 3.
+- Compounds off by 0.3 or more (of 30), figure order: Original (subset) vs full 1, 2, 0, 2, 4;
+  MicroSplit vs full 3, 5, 3, 5, 2; MicroSplit vs Original (subset) 0, 1, 5, 9, 3.
 - So the raw subset images stay close to the full data on the published list (own features: 6, 5, 3,
   2, 4 off by 0.3); MicroSplit differs most on Phalloidin 400LS and Standard CP after ChromaLive.
 """,
     "supp3": """
 ## In plain words (Supp Fig 3, published feature list)
 
-Percent of each series' own compounds (90 or 30) with corrected p below 0.05 (seed 2; the activity
-files also count the DMSO group, as the authors' do). Own-features values in brackets.
+Percent of each series' own compounds (90 or 30) with corrected p below 0.05 (seed 2; DMSO group row
+not counted, D-29-1). Own-features values in brackets. The dashed black line in the figure is the
+authors' function on their published files (D-29-3).
 
 | p < 0.05 | Standard CP | CP + MitoBrilliant | CP + Phalloidin 400LS | Std CP after ChromaLive | ChromaLive + Hoechst |
 |---|---|---|---|---|---|
-| Activity: Original (full) | 66.7 | 67.8 | 63.3 | 65.6 | 64.4 |
-| Activity: Original (full), same 30 | 66.7 | 70.0 | 63.3 | 70.0 | 56.7 |
+| Activity: Original (full) | 66.7 | 67.8 | 63.3 | 65.6 | 63.3 |
+| Activity: Original (full), same 30 | 66.7 | 70.0 | 63.3 | 70.0 | 53.3 |
 | Activity: Original (subset) | 70.0 (70.0) | 70.0 (63.3) | 73.3 (70.0) | 70.0 (66.7) | 36.7 (36.7) |
 | Activity: MicroSplit (subset) | 70.0 (66.7) | 66.7 (66.7) | 66.7 (66.7) | 46.7 (43.3) | 43.3 (43.3) |
 | Distinctiveness: Original (full) | 73.3 | 70.0 | 72.2 | 68.9 | 78.9 |
 | Distinctiveness: Original (full), same 30 | 83.3 | 66.7 | 66.7 | 73.3 | 63.3 |
-| Distinctiveness: Original (subset) | 73.3 (80.0) | 66.7 (66.7) | 76.7 (76.7) | 66.7 (66.7) | 36.7 (36.7) |
+| Distinctiveness: Original (subset) | 83.3 (80.0) | 66.7 (66.7) | 76.7 (76.7) | 66.7 (66.7) | 40.0 (36.7) |
 | Distinctiveness: MicroSplit (subset) | 66.7 (70.0) | 66.7 (66.7) | 70.0 (66.7) | 36.7 (60.0) | 40.0 (40.0) |
 
-- ChromaLive + Hoechst drops to 37–43 % in both subsets (full data 57–79 %): a subset effect (12 DMSO
+- ChromaLive + Hoechst drops to 37–43 % in both subsets (full data 53–79 %): a subset effect (12 DMSO
   wells, 4 of 9 fields), not MicroSplit. On Standard CP after ChromaLive MicroSplit alone drops
-  (activity 47 % against 70 %; distinctiveness 37 % against 67 %; at p < 0.001 activity 17 % against 43 %).
+  (activity 47 % against 70 %; distinctiveness 37 % against 67 %; at p < 0.001 activity 17 % against 50 %).
 - The seed bands in the figure show how much each number moves over seeds 0–9; the strictest
   threshold moves most.
 - With the authors' function unchanged (÷ 90) the subsets show a third of these values; that is the
-  fixed 90 in their code. Our Original (full) activity panel differs from the paper by up to 4.4
-  points (published `_wrt_Control_woNAN` p values cannot be remade exactly, REPRODUCTION_CHECK.md 3.2).
+  fixed 90 in their code. Our Original (full) activity line differs from the published one by up to
+  4.5 points (published `_wrt_Control_woNAN` p values cannot be remade exactly, REPRODUCTION_CHECK.md 3.2).
 """,
     "counts": """
 ## In plain words (Supp Table 2)
@@ -1186,12 +1198,12 @@ kept as negatives (upper halves). Median mAP, left out / kept:
 |---|---|---|---|---|---|
 | Original (full) | 0.36 / 0.36 | 0.37 / 0.37 | 0.46 / 0.37 | 0.32 / 0.32 | 0.26 / 0.26 |
 | Original (full), same 30 | 0.51 / 0.46 | 0.46 / 0.46 | 0.50 / 0.50 | 0.47 / 0.46 | 0.24 / 0.24 |
-| Original (subset) | 0.61 / 0.61 | 0.59 / 0.59 | 0.62 / 0.62 | 0.51 / 0.51 | 0.25 / 0.25 |
+| Original (subset) | 0.61 / 0.61 | 0.63 / 0.63 | 0.62 / 0.62 | 0.55 / 0.55 | 0.25 / 0.25 |
 | MicroSplit (subset) | 0.55 / 0.55 | 0.59 / 0.59 | 0.52 / 0.52 | 0.28 / 0.28 | 0.25 / 0.24 |
 
 - As in the paper, keeping same-MoA compounds changes little. In the subsets it changes almost
   nothing: only 4 of their 26 MoAs have two compounds, so only 8 compounds can change.
-- Against own features: Original (subset) 0.61–0.62 instead of 0.63–0.67 on the Standard CP-type
+- Against own features: Original (subset) 0.61–0.63 instead of 0.63–0.67 on the Standard CP-type
   plates; MicroSplit on Phalloidin 400LS 0.52 instead of 0.36.
 """,
 }
@@ -1294,20 +1306,20 @@ CORRECTION_NOTE = """
 
 The row number is not a measurement: it only says where a well sits in the file. The authors'
 copairs treats it as one more feature, so every profile carries a number that has nothing to do
-with the cells. Without it, ChromaLive + Hoechst looks clearly more active in all three series (median mAP; % of the 91 or 31 rows, i.e. compounds
-plus the DMSO group, with corrected p < 0.05):
+with the cells. Without it, ChromaLive + Hoechst looks clearly more active in all three series
+(median mAP; % of the compounds, 90 or 30, with corrected p < 0.05; DMSO group row not counted):
 
 | Series | Authors' version | Corrected |
 |---|---|---|
-| Original (full), 90 compounds | 0.66, 63.7 % (58 of 91) | 0.98, 72.5 % (66 of 91) |
-| Original (full), same 30 compounds | 0.55, 54.8 % (17 of 31) | 0.76, 61.3 % (19 of 31) |
-| Original (subset) | 0.52, 35.5 % (11 of 31) | 0.60, 45.2 % (14 of 31) |
-| MicroSplit (subset) | 0.50, 41.9 % (13 of 31) | 0.65, 45.2 % (14 of 31) |
+| Original (full), 90 compounds | 0.67, 63.3 % (57 of 90) | 0.99, 73.3 % (66 of 90) |
+| Original (full), same 30 compounds | 0.58, 53.3 % (16 of 30) | 0.76, 63.3 % (19 of 30) |
+| Original (subset) | 0.57, 36.7 % (11 of 30) | 0.66, 46.7 % (14 of 30) |
+| MicroSplit (subset) | 0.51, 43.3 % (13 of 30) | 0.66, 46.7 % (14 of 30) |
 
 - Part of the paper's low ChromaLive + Hoechst activity (Fig 4A) comes from this column, not
   from the dyes.
-- The subsets still trail Original (full) over the same 30 compounds (0.60 and 0.65 against
-  0.76), and MicroSplit stays close to Original (subset). So the three-way conclusions above
+- The subsets still trail Original (full) over the same 30 compounds (0.66 and 0.66 against
+  0.76), and MicroSplit matches Original (subset). So the three-way conclusions above
   do not change.
 - Only activity on BR00122249 was rerun. Distinctiveness (Fig 5) and the figures built on it keep
   the authors' version.
@@ -1321,9 +1333,98 @@ def with_correction(cells):
     return cells
 
 
+NO_IQ_MD = """
+## Extra: without the image-quality features
+
+**Everything above keeps the authors' features** (decision 2026-12-16, deviation D-29-4 in
+`docs/downstream_deviations.md`). This section is an extra, clearly separate result.
+
+The profiles include 'image quality' features (`Image_ImageQuality_*`: focus scores, the share of
+pixels at the image's maximum value, and similar). They describe the photograph, not the cells. With
+only 12 DMSO wells per subset plate, some of them have almost no spread among the DMSO wells, so
+after normalisation a few wells get values in the thousands and dominate their profile. The clearest
+case is `Image_ImageQuality_PercentMaximal_OrigDNA` on BR00122248 (Standard CP after ChromaLive) in
+MicroSplit (subset), where values reach 7,000–9,600 against about 60 in Original (subset).
+
+Here {what} is run once more for every series and dye set on the same inputs without the
+`Image_ImageQuality_*` columns (same function, same settings, seed 2). Results go to
+`three_way/<series>/published_features_no_image_quality/`; no existing file is overwritten.
+"""
+
+NO_IQ_CODE = {
+    "activity": ("copairs activity", """
+no_iq_inputs = tw.prepare_no_image_quality_inputs()
+display(no_iq_inputs.pivot(index="dye set", columns="series", values="image-quality features removed").reindex(tw.DYE_ORDER))
+for series in SERIES_ORDER:
+    with no_show():
+        copairs_batches_newerversion(tw.input_dict(series, tw.NO_IQ),
+                                     negdiffby_parameters=['Metadata_control_type'], filename='PhenotypicActivity')
+tw.no_image_quality_table('PhenotypicActivity')
+"""),
+    "distinctiveness": ("copairs distinctiveness", """
+no_iq_inputs = tw.prepare_no_image_quality_inputs()
+for series in SERIES_ORDER:
+    with no_show():
+        copairs_batches_newerversion(tw.input_dict(series, tw.NO_IQ),
+                                     negdiffby_parameters=['Metadata_broad_sample', 'Metadata_MoA'], filename='Distinctiveness')
+tw.no_image_quality_table('Distinctiveness')
+"""),
+}
+
+NO_IQ_NOTES = {
+    "activity": """
+### In plain words (without image-quality features)
+
+% of compounds with corrected p < 0.05 (seed 2), with / without the `Image_ImageQuality_*` features:
+
+| Dye set | Original (full) | Original (subset) | MicroSplit (subset) |
+|---|---|---|---|
+| Standard CP | 66.7 / 67.8 | 70.0 / 70.0 | 70.0 / 70.0 |
+| CP + MitoBrilliant | 67.8 / 70.0 | 70.0 / 70.0 | 66.7 / 70.0 |
+| CP + Phalloidin 400LS | 63.3 / 70.0 | 73.3 / 73.3 | 66.7 / 66.7 |
+| Standard CP after ChromaLive | 65.6 / 66.7 | 70.0 / 70.0 | **46.7 / 66.7** |
+| ChromaLive + Hoechst | 63.3 / 63.3 | 36.7 / 43.3 | 43.3 / 43.3 |
+
+- Without them, MicroSplit on Standard CP after ChromaLive (plate BR00122248) catches up with the raw
+  subset images (67 % against 70 %; median mAP 0.98 against 1.00). Its gap in the main result comes
+  almost entirely from image-quality features (above all `PercentMaximal_OrigDNA`), which vary almost
+  not at all over the 12 DMSO wells of the MicroSplit plate, so a few wells get values of 7,000–9,600.
+- The other dye sets barely move. ChromaLive + Hoechst stays low in both subsets: that is the subset,
+  not the image-quality features.
+- Original (full) also rises a little (Phalloidin 400LS median 0.87 → 1.00).
+""",
+    "distinctiveness": """
+### In plain words (without image-quality features)
+
+% of compounds with corrected p < 0.05 (seed 2), with / without the image-quality features:
+
+| Dye set | Original (full) | Original (subset) | MicroSplit (subset) |
+|---|---|---|---|
+| Standard CP | 73.3 / 71.1 | 83.3 / 83.3 | 66.7 / 66.7 |
+| CP + MitoBrilliant | 70.0 / 71.1 | 66.7 / 66.7 | 66.7 / 70.0 |
+| CP + Phalloidin 400LS | 72.2 / 73.3 | 76.7 / 73.3 | 70.0 / 70.0 |
+| Standard CP after ChromaLive | 68.9 / 71.1 | 66.7 / 66.7 | **36.7 / 66.7** |
+| ChromaLive + Hoechst | 78.9 / 80.0 | 40.0 / 56.7 | 40.0 / 43.3 |
+
+- Same picture: without them MicroSplit on Standard CP after ChromaLive matches the raw subset images
+  (67 % both; median mAP 0.58 against 0.70, before 0.28 against 0.55).
+- Median mAP rises in every series without them (e.g. Original (full) Standard CP 0.36 → 0.52):
+  the image-quality features add noise to distinctiveness everywhere.
+""",
+}
+
+
+def with_no_image_quality(cells, kind):
+    what, code_ = NO_IQ_CODE[kind]
+    cells = cells + [md(NO_IQ_MD.format(what=what)), code(code_)]
+    if NO_IQ_NOTES.get(kind, "").strip():
+        cells.append(md(NO_IQ_NOTES[kind]))
+    return cells
+
+
 PUBLISHED_NOTEBOOKS = {
-    "PhenotypicActivity_3way.ipynb": lambda: with_correction(published("PhenotypicActivity_3way.ipynb", activity_notebook(), "activity", ("fig4",))),
-    "PhenotypicDistinctiveness_3way.ipynb": lambda: published("PhenotypicDistinctiveness_3way.ipynb", distinctiveness_notebook(), "distinctiveness", ("fig5",)),
+    "PhenotypicActivity_3way.ipynb": lambda: with_no_image_quality(with_correction(published("PhenotypicActivity_3way.ipynb", activity_notebook(), "activity", ("fig4",))), "activity"),
+    "PhenotypicDistinctiveness_3way.ipynb": lambda: with_no_image_quality(published("PhenotypicDistinctiveness_3way.ipynb", distinctiveness_notebook(), "distinctiveness", ("fig5",)), "distinctiveness"),
     "ComparisonOfDyeSets_3way.ipynb": lambda: published("ComparisonOfDyeSets_3way.ipynb", comparison_notebook(), "comparison", ("fig8",)),
     "ComparisonOfDyeSets_supplementary_3way.ipynb": lambda: published("ComparisonOfDyeSets_supplementary_3way.ipynb", comparison_supp_notebook(), "comparison", ("supp7",)),
     "mAP_of_individual_compounds_3way.ipynb": lambda: moa_published("PhenotypicActivity"),
@@ -1409,7 +1510,7 @@ reads saved results; each section names the notebook that computes them.
 
 Data: `PhenotypicActivity_3way.ipynb`. Median mAP over the same 30 compounds is 1.00 in all
 series on the three Standard CP-type plates. On Standard CP after ChromaLive, MicroSplit drops to
-0.71 (Original (subset) 0.96, Original (full) 0.87).
+0.71 (Original (subset) 0.99, Original (full) 0.88).
 '''),
         code(violin_cell("PhenotypicActivity", "Phenotypic activity (Fig 4A)")),
         md('''
@@ -1423,8 +1524,8 @@ number of cells per well.
 ## Fig 5A — phenotypic distinctiveness by dye set
 
 Data: `PhenotypicDistinctiveness_3way.ipynb`. Median mAP over the same 30 compounds: Original
-(full) 0.24–0.51, Original (subset) 0.25–0.62, MicroSplit (subset) 0.25–0.59. MicroSplit is lowest
-on Standard CP after ChromaLive (0.28 against 0.51 and 0.47).
+(full) 0.24–0.51, Original (subset) 0.25–0.63, MicroSplit (subset) 0.25–0.59. MicroSplit is lowest
+on Standard CP after ChromaLive (0.28 against 0.55 and 0.47).
 '''),
         code(violin_cell("Distinctiveness", "Phenotypic distinctiveness (Fig 5A)")),
         md('''
@@ -1438,8 +1539,8 @@ Data: `PhenotypicDistinctiveness_3way.ipynb`.
 
 Data: `PhenotypicActivity_3way.ipynb`, section "Correction: BR00122249 row-number column". The
 authors' BR00122249 file carries its row number as a feature. Without it the median activity is
-0.98 instead of 0.66 in Original (full), 0.60 instead of 0.52 in Original (subset), and 0.65
-instead of 0.50 in MicroSplit (subset).
+0.99 instead of 0.67 in Original (full), 0.66 instead of 0.57 in Original (subset), and 0.66
+instead of 0.51 in MicroSplit (subset).
 '''),
         code('''
 WIDTH_MM, HEIGHT_MM = 180, 70

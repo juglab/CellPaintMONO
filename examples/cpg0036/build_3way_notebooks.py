@@ -38,7 +38,7 @@ SERIES_MD = '''
 | Series | Profiles |
 |---|---|
 | Original (full), green | the published per-well profiles (Zenodo 14776021 `results/2024-08-05_*_norm.csv`): 7 plates (B1001–B1007) x 4 replicates (+ reference plates), all 2,464 compounds, up to 9 fields per well |
-| Original (full), B1001 wells, green dotted / open | the same published rows, but only plate B1001 and only the wells both subsets have (like with like: same wells, same compounds; differences to the subsets then come from the images, the fields imaged and our CellProfiler + profiling, not from the plates or compounds) |
+| Original (full), B1001 wells, green dotted / open | the same published rows, but only plate B1001 and only the wells both subsets have (like with like: same wells, same compounds; differences to the subsets then come from the images, the fields imaged and our CellProfiler + profiling, not from the plates or compounds). At IMTM the published B1001 R4 and B1007 R4 rows are swapped (plates swapped in the lab, Gallery README); here B1001 R4 takes the published B1007 R4 measurements of the same well (deviation D-36-1, `docs/downstream_deviations.md`, 2026-12-16) |
 | Original (subset), orange | our CellProfiler + profiling of the raw images of plate B1001 (R1–R4), fields 2, 4, 6, 8 of 9, 56 wells per plate (38–40 compounds, 12 DMSO, 2 tetrandrine, 2 nocodazole) |
 | MicroSplit (subset), blue | the same on the MicroSplit `mmse` predictions of the same fields |
 
@@ -398,16 +398,35 @@ on Original (full) only (decision D4); the other series are placed into that sam
 map, each series is described by the 492 features of Original (full): its own normalised profiles,
 restricted to these features, and the authors' consensus (median per compound x plate x site).
 Points are coloured by site with the paper's colours; grey = the Original (full) map behind.
+
+**Features that blow up in a subset are left out (deviation D-36-2, `docs/downstream_deviations.md`,
+2026-12-16).** With 12 DMSO wells of 4 fields, some features have no spread at all among a subset
+plate's DMSO wells, so normalisation divides by almost zero and a few wells get values up to 1e21.
+Each series' own feature reduction removes such features (the authors' outlier cut-off, ±100), but a
+fixed list of 492 would let them in. So any of the 492 features with a value beyond ±100 in any well
+of either subset is left out for **all** series here, and the map is fitted on the remaining
+features; it can therefore differ slightly from the paper's 492-feature map.
 '''),
         code('''
-full_features = UTIL.get_feature_vector(HepG2_reduced[FULL])
+full_features_all = UTIL.get_feature_vector(HepG2_reduced[FULL])
+# CellPaintMONO: leave out features beyond +-100 (the authors' outlier cut-off) in either subset (D-36-2)
+blown = {}
+for series in [SUBSET, PREDICTED]:
+    for f in full_features_all:
+        v = data_HepG2[series][f].abs()
+        if v.max() > 100:
+            blown.setdefault(f, {})[label(series)] = f"{int((v > 100).sum())} wells, max {v.max():.3g}"
+full_features = [f for f in full_features_all if f not in blown]
+print(f"{len(full_features)} of the {len(full_features_all)} features used; left out:")
+display(pd.DataFrame(blown).T.fillna(""))
 meta = ["Metadata_EOS", "Metadata_Plate", "Metadata_Concentration", "Metadata_Partner"]
 in_full_space = {}
 for series in [FULL_B1001, SUBSET, PREDICTED]:
     in_full_space[series] = pycytominer.consensus(
         profiles=data_HepG2[series][meta + ["Metadata_Object_Count"] + full_features],
         replicate_columns=meta, operation="median", features=full_features + ["Metadata_Object_Count"])
-HepG2_UMAP_2D_Batch, placed = tw.umap_fit_project(HepG2_Norm_Reduced_Median[FULL], in_full_space)
+fit_table = HepG2_Norm_Reduced_Median[FULL].drop(columns=list(blown))
+HepG2_UMAP_2D_Batch, placed = tw.umap_fit_project(fit_table, in_full_space)
 HepG2_UMAP_2D_Batch.head()
 '''),
         code('''
@@ -939,8 +958,11 @@ for dataset in DATASETS:
 
 Toxic: two numbers. (i) The paper's Table 1 rule (`5_Missing_Toxicity` / `Missing_Toxicity_<SITE>`
 notebooks): compounds whose consensus cell count (the `2_Normalization` consensus,
-`_norm_median_full`) is below median - 2.5 SD; for Original (full) the paper adds compounds missing
-from the library (none can be missing from the subsets' fixed list, so they are not counted here).
+`_norm_median_full`) is below median - 2.5 SD, **plus** library compounds with no profile at all
+(no cells left: the authors count them as toxic). Column "toxic (Table 1 rule)" = both together;
+"of which missing" = the second part. For the subsets "missing" counts the subset design's compounds
+with no profile. (Before 2026-12-16 the column left the missing compounds out, so Original (full)
+showed e.g. 159 at FMP U2OS next to the paper's 177; deviation note D-36-3.)
 (ii) What `remove_tox` removed in this notebook. Low active, non-replicating and "after filtering"
 are the authors' counts of compounds (unique `Metadata_EOS`, controls included). Seed 0.
 '''),
@@ -956,11 +978,15 @@ for dataset in DATASETS:
         SD_Threshold = 2.5
         tox_threshold_1 = median_full["Metadata_Object_Count"].median() - (SD_Threshold * median_full["Metadata_Object_Count"].std())
         Toxic_conditions_1 = median_full.loc[median_full["Metadata_Object_Count"] < tox_threshold_1]
+        # CellPaintMONO: the paper's Table 1 toxic count also includes compounds with no profile (5_Missing_Toxicity)
+        missing = tw.library_compounds(series, dataset) - set(median_full["Metadata_EOS"])
+        toxic_all = set(Toxic_conditions_1["Metadata_EOS"]) | missing
         rows.append({
             "dataset": dataset, "series": label(series),
             "compounds (incl. controls)": nm["Metadata_EOS"].nunique(),
             "features kept": len(kept[dataset, series]),
-            "toxic (Table 1 rule)": Toxic_conditions_1["Metadata_EOS"].nunique(),
+            "toxic (Table 1 rule)": len(toxic_all),
+            "of which missing": len(missing),
             "toxic cut-off (cells)": round(tox_threshold_1, 1),
             "removed by remove_tox": Reduced_Tox_Cond[dataset, series]["Metadata_EOS"].nunique(),
             "low active": low_active[dataset, series]["Metadata_EOS"].nunique(),
@@ -1298,11 +1324,11 @@ well also has just 1 cell, so this is a very toxic compound).
     "table1": """
 **What this shows.** The typical number of cells per well (Table 1). Published: 691 (U2OS), 863,
 1,293, 1,659, 1,455 (HepG2 sites); we get exactly these. On the same B1001 wells the published
-medians are a little lower (636, 816, 1,195, 1,602, 1,341). The subsets, with 4 of 9 fields, have
-about 4/9 of that: 298, 359, 517, 628, 603 (Original) and 293, 369, 537, 618, 603 (MicroSplit).
-Scaled x 9/4 they come to 671, 808, 1,163, 1,413, 1,357 (Original) and 659, 829, 1,207, 1,389,
-1,356 (MicroSplit), within 2–12 % of the published B1001 wells. MicroSplit and Original (subset)
-differ by at most 4 %. MEDINA is the lowest (scaled 1,413 vs 1,602 published).
+medians are a little lower (636, 816, 1,205, 1,602, 1,341; IMTM with the R4 plate swap undone,
+D-36-1). The subsets, with 4 of 9 fields, have about 4/9 of that: 298, 359, 517, 628, 603 (Original)
+and 293, 369, 537, 618, 603 (MicroSplit). Scaled x 9/4 they come to 671, 808, 1,163, 1,413, 1,357
+(Original) and 659, 829, 1,207, 1,389, 1,356 (MicroSplit), within 6 % of the published B1001 wells
+except MEDINA (12–13 % below). MicroSplit and Original (subset) differ by at most 4 %.
 """,
     "fig3a": """
 **What this shows.** The spread of cells per well at each site. As measured, the two subsets sit
@@ -1323,46 +1349,47 @@ differences to the published values come mainly from having only plate B1001 and
     "perwell": """
 **What this shows.** Every subset well against the published count of the same well. The points
 lie on the diagonal: Pearson r 0.96 / 0.95 (FMP HepG2, Original / MicroSplit), 0.96 / 0.96
-(U2OS), 0.87 / 0.87 (IMTM), 0.97 / 0.94 (MEDINA), 0.98 / 0.97 (USC). The median ratio subset /
-published is 0.44–0.46 (expected 4/9 = 0.44), except MEDINA 0.38: our CellProfiler finds about
-15 % fewer cells than the published one there, in both subsets alike. The few IMTM points near
-zero are wells where few cells were left after our cell filter.
+(U2OS), 0.98 / 0.98 (IMTM), 0.97 / 0.94 (MEDINA), 0.98 / 0.97 (USC). IMTM was 0.87 / 0.87 before the
+R4 plate swap in the published rows was undone (D-36-1, 2026-12-16): our R4 images are the plate the
+published files call B1007 R4. The median ratio subset / published is 0.44–0.46 (expected 4/9 =
+0.44), except MEDINA 0.38: our CellProfiler finds about 15 % fewer cells than the published one
+there, in both subsets alike.
 """,
     "figs1": """
 **What this shows.** Do wells with many cells at one site also have many at another (Fig S1)?
 Published (all plates, 2,594 wells): r 0.48–0.78. On the ~48 wells of B1001 shared by all five
-data sets the values are similar for the published B1001 wells (0.50–0.82), Original (subset)
+data sets the values are similar for the published B1001 wells (0.48–0.82), Original (subset)
 (0.50–0.85) and MicroSplit (subset) (0.44–0.83). MicroSplit is 0.02–0.06 below Original (subset)
 for most pairs. With only 48 wells this is category (b): indicative only.
 """,
     "cs_fs": """
 **What this shows.** Which features the authors' feature reduction keeps on the four HepG2 sites
 combined. Published: 492 (we get 492 exactly, every step identical). With only plate B1001 the same
-published wells keep 640, Original (subset) 959 and MicroSplit (subset) 1,033. Fewer wells means
-fewer extreme values and weaker correlations, so fewer features are dropped: the outlier step
-removes 967 features on all plates but only 265 on B1001 (published), 293 (Original subset) and 67
-(MicroSplit). Original (subset) and MicroSplit (subset) share 710 features; 249 are kept only by
-Original (subset), 323 only by MicroSplit. Almost all of these differences come from the
-correlation step (219 and 289 features), which keeps one feature of each correlated group and
-easily swaps which one; 52 come from the outlier step (MicroSplit profiles have fewer values beyond
-+-100) and 12 from the variance step. Of the 492 published features, Original (subset) keeps 400
-and MicroSplit 395.
+published wells keep 644, Original (subset) 959 and MicroSplit (subset) 1,033. Fewer wells means
+fewer extreme values and weaker correlations, so fewer features are dropped. Original (subset) and
+MicroSplit (subset) share 710 features; 249 are kept only by Original (subset), 323 only by
+MicroSplit. Almost all of these differences come from the correlation step, which keeps one feature
+of each correlated group and easily swaps which one; a few from the outlier and variance steps. Of
+the 492 published features, Original (subset) keeps 400 and MicroSplit 395.
 """,
     "fig3e": """
 **What this shows.** Fig 3E: in the published map the four sites form separate clouds (the site
-effect the paper describes). Placed into this map, Original (subset) lands in the right cloud for
-each site, close to the same compounds of the published B1001 wells: median distance 0.16–0.32 map
-units (the placement itself is accurate to 0.09–0.13), and the 492-feature profiles correlate with
-the published ones at median r 0.81–0.88. MicroSplit (subset) is placed less well: median distance
-1.3–2.3 units and profile r 0.32–0.63, and a group of its FMP, IMTM and MEDINA compounds lands in
-the USC cloud (lower right). So on these features MicroSplit profiles differ more from the
-published ones than the raw-image profiles do, although the site structure is still mostly kept.
+effect the paper describes). 10 of the 492 features are left out here because they blow up (values
+beyond ±100, up to 1e18) in one of the subsets (D-36-2, table above). Placed into this map, Original
+(subset) lands in the right cloud for each site, close to the same compounds of the published B1001
+wells: median distance 0.17–0.31 map units (the placement itself is accurate to 0.08–0.26; IMTM 0.26
+because the map's IMTM B1001 points still carry the published plate swap, while the placed B1001
+wells have it undone, D-36-1), and the profiles correlate with the published ones at median r
+0.86–0.89. MicroSplit (subset) is placed less well: median distance 1.5–2.2 units and profile r
+0.48–0.63. Before the two fixes IMTM read r 0.81 (Original) and 0.32 (MicroSplit). So on these
+features MicroSplit profiles differ more from the published ones than the raw-image profiles do,
+although the site structure is still mostly kept.
 """,
     "pairing_before": """
 **What this shows.** Percent pairing between sites before the filters (the same compound measured
 at two sites looks more alike than two different compounds). Published (authors' run): 34.9 /
 31.0 / 30.5 / 31.2 / 28.2 / 29.1; ours with seed 0: 34.7 / 29.9 / 29.0 / 30.8 / 28.6 / 29.3
-(seeds 0–9 move them by up to 2 points). On B1001 (43 compounds) the published wells give 30–47 %,
+(seeds 0–9 move them by up to 2 points). On B1001 (43 compounds) the published wells give 35–47 %,
 Original (subset) 35–42 %, MicroSplit (subset) 19–35 %: MicroSplit is lower than Original (subset)
 for 5 of the 6 site pairs (e.g. IMTM-USC 18.6 vs 37.2 %). With 43 compounds one compound is 2.3
 points.
@@ -1370,16 +1397,17 @@ points.
     "replicating": """
 **What this shows.** How many active compounds give similar profiles in their 4 replicate wells.
 Published (all plates): 84–93 %; FMP 89.7 % equals the authors' printed 89.7. On B1001 (16–29
-active compounds per site): published wells 46–91 %, Original (subset) 84–94 %, MicroSplit (subset)
-48–73 %. MicroSplit is lower at every site (FMP 65 vs 90, IMTM 63 vs 91, MEDINA 73 vs 94, USC 48 vs
-84 %), well beyond the seed range (0–10 points). The MicroSplit replicate wells agree less with each
-other on these features.
+active compounds per site): published wells 87–91 %, Original (subset) 84–94 %, MicroSplit (subset)
+48–73 %. (IMTM published wells were 46 % before the R4 plate swap was undone, D-36-1; now 91 %.)
+MicroSplit is lower at every site (FMP 65 vs 90, IMTM 63 vs 91, MEDINA 73 vs 94, USC 48 vs 84 %),
+well beyond the seed range (0–10 points). The MicroSplit replicate wells agree less with each other
+on these features.
 """,
     "pairing_after": """
 **What this shows.** Percent pairing between sites after the filters (Fig 3D, S8A–F). Published
 (authors' run): 68.3 / 56.9 / 54.9 / 54.1 / 57.5 / 64.1; ours with seed 0: 68.3 / 55.7 / 56.3 /
-55.2 / 54.6 / 64.5 (seed range 1–4 points). On B1001 only 7–17 compounds per site pair are left, so
-each compound is 6–14 points: published wells 29–67 %, Original (subset) 27–57 %, MicroSplit
+55.2 / 54.6 / 64.5 (seed range 1–4 points). On B1001 only 8–18 compounds per site pair are left, so
+each compound is 6–13 points: published wells 33–64 %, Original (subset) 27–57 %, MicroSplit
 (subset) 13–50 %. MicroSplit is again lowest for 5 of 6 pairs, but with so few compounds this is
 category (b): indicative only.
 """,
@@ -1400,9 +1428,10 @@ correlation step (one feature of a correlated group is kept, which one easily sw
     "t1_FMP_U2OS_FMP_HepG2": """
 **What this shows.** Table 1 counts. Original (full) reproduces the paper (features 738 / 654, low
 active 690 / 1,503, non-replicating 261 / 71, after filtering 1,339 / 790; the paper's 72 / 789
-differ by one compound through the random null). Toxic: the 2.5 SD rule gives 159 / 98; the paper's
-177 / 103 also count compounds missing from the library. On B1001 (41–43 compounds), every series
-finds 1–3 toxic compounds; low active: 10–13 (U2OS) and 23–26 (HepG2); compounds left after
+differ by one compound through the random null). Toxic: 177 / 103, equal to the paper: the 2.5 SD
+rule gives 159 / 98 and, as in the authors' `5_Missing_Toxicity`, the 18 / 5 library compounds with no
+profile count as toxic too (column "of which missing"; before 2026-12-16 this column left them out,
+D-36-3). On B1001 (41–43 compounds), every series finds 1–2 toxic compounds; low active: 10–13 (U2OS) and 23–26 (HepG2); compounds left after
 filtering: 23 / 15 / 14 (U2OS: published wells / Original / MicroSplit) and 17 / 14 / 10 (HepG2).
 """,
     "venn_fmp": """
@@ -1412,8 +1441,9 @@ Published: 602 low-active in both, 4 non-replicating in both. On B1001: 10 (publ
 """,
 }
 for site, feats, full, b, o, m, share, rep_full, rep_b, rep_o, rep_m, tox, low, nonrep, after in [
-    ("IMTM", "630", "630", "610", "791", "728", "496", "87.0 (paper 86.8)", "56", "100", "67",
-     "110 (paper 118 incl. missing compounds)", "22–24", "0–7", "9 / 18 / 10"),
+    ("IMTM", "630", "630", "638", "791", "728", "496", "87.0 (paper 86.8)", "95", "100", "67",
+     "118, equal to the paper (110 by the rule + 8 library compounds with no profile)", "21–24", "0–5",
+     "18 / 18 / 10"),
     ("MEDINA", "575", "575", "540", "743", "797", "530", "87.7 (paper 87.7)", "89", "93", "75",
      "79 (paper 80; the published file has 81)", "23–26", "1–4", "17 / 14 / 12"),
     ("USC", "627", "627", "544", "698", "751", "487", "94.4 (paper 94.4)", "86", "88", "68",
@@ -1432,8 +1462,8 @@ MicroSplit (subset) {rep_m} %. MicroSplit replicates agree less than Original (s
 other sites; with ~20 compounds one compound is ~5 points (seed ranges in the table).
 """
     NOTES[f"t1_{site}_HepG2"] = f"""
-**What this shows.** Table 1 counts. Original (full) reproduces the paper (toxic by the 2.5 SD rule
-{tox}; low active, non-replicating and after filtering equal the paper or differ by 1–3 compounds
+**What this shows.** Table 1 counts. Original (full) reproduces the paper (toxic, by the 2.5 SD rule
+plus library compounds with no profile as in the authors' `Missing_Toxicity` notebooks, D-36-3: {tox}; low active, non-replicating and after filtering equal the paper or differ by 1–3 compounds
 through the random null). On B1001 (43 compounds): toxic 0–4, low active {low}, non-replicating
 {nonrep}, left after filtering {after} (published wells / Original / MicroSplit). Category (b):
 counts among ~40 compounds, not comparable in size to Table 1.
@@ -1647,7 +1677,10 @@ if __name__ == "__main__":
     if "--key" in sys.argv:
         write("key_figures.ipynb", key_figures_notebook())
         sys.exit()
+    only = [a for a in sys.argv[1:] if a.endswith(".ipynb")]
     for name, make in NOTEBOOKS.items():
+        if only and name not in only:
+            continue
         if "--notes" in sys.argv:
             refresh_notes(name, make())
         else:

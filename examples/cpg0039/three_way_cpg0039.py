@@ -124,47 +124,108 @@ def _normalized_plate(which: str, series: str, batch: str, plate: str) -> pd.Dat
     return pd.read_csv(PROFILES / which / "profiling" / series / batch / plate / f"{plate}_normalized_negcon.csv.gz")
 
 
+# Deviation D-39-1 (docs/downstream_deviations.md, decided 2026-12-16): in the subsets, AgNP plate
+# 211008 is normalised to its Non-treated wells + the lowest Ag100 dose (9 wells, the rule of the
+# other two plates and of the authors' deposited platemap_agnp1), instead of the published figure
+# file's 211008 reference (6 DMSO + lowest Ag40 + lowest Ag100), of which the subsets hold only the
+# 3 lowest-Ag100 wells. Original (full) keeps the published file.
+AGNP_RELABELLED_PLATE = "211008_092824_Plate_1"
+
+
+def agnp_normalized(series: str, plate: str) -> pd.DataFrame:
+    """A subset AgNP plate normalised per plate to its negcon wells (PROFILING settings: mad_robustize,
+    epsilon 0). 211008: re-normalised from the annotated per-well profiles with the Non-treated wells
+    added to its negcon set (D-39-1). Re-normalising the stored profiles this way reproduces them
+    (largest relative difference 3e-16 on all six subset plates)."""
+    if plate != AGNP_RELABELLED_PLATE:
+        return _normalized_plate("agnp", series, AGNP_BATCH, plate)
+    import pycytominer
+
+    folder = PROFILES / "agnp" / "profiling" / series / AGNP_BATCH / plate
+    aug = pd.read_csv(folder / f"{plate}_augmented.csv.gz")
+    aug.loc[aug["Metadata_Compound"] == "Non-treated", "Metadata_control_type"] = "negcon"
+    return pycytominer.normalize(aug, features="infer", samples="Metadata_control_type == 'negcon'",
+                                 method="mad_robustize", mad_robustize_epsilon=0)
+
+
+def agnp_negcon_counts() -> pd.DataFrame:
+    """Negcon wells per AgNP plate and series, as used for the normalisation."""
+    rows = []
+    for series in (SUBSET, PREDICTED):
+        for plate in AGNP_PLATES:
+            stored = _normalized_plate("agnp", series, AGNP_BATCH, plate)
+            used = agnp_normalized(series, plate)
+            rows.append({"series": LABELS[series], "plate": plate[:6],
+                         "negcon wells before (stored profiles)": int((stored["Metadata_control_type"] == "negcon").sum()),
+                         "negcon wells used": int((used["Metadata_control_type"] == "negcon").sum()),
+                         "of which Non-treated": int(((used["Metadata_control_type"] == "negcon")
+                                                      & (used["Metadata_Compound"] == "Non-treated")).sum())})
+    return pd.DataFrame(rows)
+
+
+def _shared_usable(frames: dict[str, pd.DataFrame], feats: list[str]) -> tuple[list[str], pd.DataFrame]:
+    """Deviation D-39-2: one feature list for both subsets. A published feature is left out of both
+    if it is blank in any well of either subset, or if either subset has a value beyond +-500 (the
+    authors' drop_outliers rule, outlier_cutoff=500, which their own feature selection applies but
+    imposing the published list would skip). All wells are kept."""
+    import pycytominer
+
+    rows = []
+    for series, df in frames.items():
+        for f in feats:
+            if df[f].isna().any():
+                rows.append({"series": LABELS[series], "feature": f, "rule": "blank in a well",
+                             "wells": int(df[f].isna().sum())})
+        complete = [f for f in feats if not df[f].isna().any()]
+        kept = pycytominer.feature_select(df[[c for c in df.columns if c.startswith("Metadata_")] + complete],
+                                          features=complete, operation=["drop_outliers"], outlier_cutoff=500)
+        for f in complete:
+            if f not in kept.columns:
+                rows.append({"series": LABELS[series], "feature": f, "rule": "value beyond 500 (drop_outliers)",
+                             "wells": int((df[f].abs() > 500).sum())})
+    dropped = pd.DataFrame(rows, columns=["series", "feature", "rule", "wells"])
+    out = set(dropped["feature"])
+    return [f for f in feats if f not in out], dropped
+
+
 def prepare_published_feature_inputs() -> pd.DataFrame:
     """Subsets on the published feature list: normalised profiles -> published features -> pyComBat.
 
     Needed because each subset's own selection keeps only 1-2 of the paper's 8 Fig 3B features and
-    a UMAP fitted on Original (full) can only place profiles with its 456 features. pyComBat refuses
-    blanks, so wells blank in one of these features are left out (DILI Original (subset): etoposide
-    B9, B10 of 220607 have no vesicles). Writes <three_way>/<series>/published_features/.
+    a UMAP fitted on Original (full) can only place profiles with its 456 features. Both subsets use
+    the same features (D-39-2): published features blank in a well or beyond +-500 in either subset
+    are left out of both (listed in published_features_dropped.csv); every well is kept. AgNP 211008
+    uses its relabelled controls (D-39-1). Writes <three_way>/<series>/published_features/.
     """
     from scripts_notebooks_fossa.pycombat_umap import combat_util
 
-    rows = []
+    rows, dropped_all = [], []
     full_agnp = features(pd.read_csv(agnp_path(FULL), nrows=0))
     full_dili = features(pd.read_csv(dili_path(FULL), nrows=0))
+    agnp = {s: pd.concat([agnp_normalized(s, p) for p in AGNP_PLATES], ignore_index=True) for s in (SUBSET, PREDICTED)}
+    dili = {s: pd.read_csv(dili_path(s, "normalized"), index_col=0) for s in (SUBSET, PREDICTED)}
+    for assay, frames, feats, path in [("AgNP", agnp, full_agnp, agnp_path), ("DILI", dili, full_dili, dili_path)]:
+        used, dropped = _shared_usable(frames, feats)
+        dropped_all.append(dropped.assign(assay=assay))
+        for series, df in frames.items():
+            meta = [c for c in df.columns if c.startswith("Metadata_")]
+            df = df[meta + used].reset_index(drop=True)
+            out = path(series, "pycombat", "published_features")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            df.to_csv(path(series, "selected", "published_features"))
+            combat_util.pycombat_generator(df.copy(), well_column="Metadata_Well",
+                                           batch_column="Metadata_Plate").to_csv(out)
+            rows.append({"series": series, "assay": assay, "wells": len(df), "published features": len(feats),
+                         "features used (both subsets)": len(used)})
+    dropped_all = pd.concat(dropped_all, ignore_index=True)
     for series in (SUBSET, PREDICTED):
-        # AgNP
-        df = pd.concat([_normalized_plate("agnp", series, AGNP_BATCH, p) for p in AGNP_PLATES], ignore_index=True)
-        meta = [c for c in df.columns if c.startswith("Metadata_")]
-        df = df[meta + full_agnp]
-        out = agnp_path(series, "pycombat", "published_features")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(agnp_path(series, "selected", "published_features"))
-        combat_util.pycombat_generator(df.copy(), well_column="Metadata_Well",
-                                       batch_column="Metadata_Plate").to_csv(out)
-        rows.append({"series": series, "assay": "AgNP", "wells": len(df), "features": len(full_agnp),
-                     "wells left out (blank values)": ""})
-        # DILI
-        df = pd.read_csv(dili_path(series, "normalized"), index_col=0)
-        meta = [c for c in df.columns if c.startswith("Metadata_")]
-        blank = df[full_dili].isna().any(axis=1)
-        left_out = df.loc[blank, ["Metadata_Plate", "Metadata_Well", "Metadata_compound", "Metadata_concentration_uM"]]
-        df = df.loc[~blank, meta + full_dili].reset_index(drop=True)
-        out = dili_path(series, "pycombat", "published_features")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(dili_path(series, "selected", "published_features"))
-        combat_util.pycombat_generator(df.copy(), well_column="Metadata_Well",
-                                       batch_column="Metadata_Plate").to_csv(out)
-        rows.append({"series": series, "assay": "DILI", "wells": len(df), "features": len(full_dili),
-                     "wells left out (blank values)": "; ".join(
-                         f"{r.Metadata_Plate[:6]} {r.Metadata_Well} ({r.Metadata_compound} {r.Metadata_concentration_uM} µM)"
-                         for r in left_out.itertuples())})
+        dropped_all.to_csv(THREE_WAY / series / "published_features" / "published_features_dropped.csv", index=False)
     return pd.DataFrame(rows)
+
+
+def published_features_dropped() -> pd.DataFrame:
+    """Published features left out of both subsets, with the series and rule that removed them."""
+    return pd.read_csv(THREE_WAY / SUBSET / "published_features" / "published_features_dropped.csv")
 
 
 # ------------------------------------------------------------------ feature selection check
@@ -223,7 +284,7 @@ def joined_normalized(which: str, series: str) -> pd.DataFrame:
     if which == "agnp":
         if series == FULL:
             return full_agnp_normalized()
-        return pd.concat([_normalized_plate("agnp", series, AGNP_BATCH, p) for p in AGNP_PLATES], ignore_index=True)
+        return pd.concat([agnp_normalized(series, p) for p in AGNP_PLATES], ignore_index=True)
     return pd.read_csv(dili_path(series, "normalized"), index_col=None if series == FULL else 0)
 
 
@@ -494,12 +555,13 @@ UMAP_PARAMS = dict(n_neighbors=15, min_dist=0.5, metric="cosine", init="random")
 def umap_place(full_df: pd.DataFrame, others: dict[str, pd.DataFrame], n_components: int, seed: int = 0):
     """Fit the authors' UMAP on Original (full), place the other series into it (decision D4).
 
-    The authors' 100 runs use one seed and give the same map, so one run is enough. Each other
-    series must have the features of full_df (published feature list version).
+    The authors' 100 runs use one seed and give the same map, so one run is enough. The map uses
+    the features of full_df that every other series has (published feature list version: 446 of the
+    456 DILI features since D-39-2; with all 456 when the others have them all).
     """
     from umap import UMAP
 
-    feats = features(full_df)
+    feats = [f for f in features(full_df) if all(f in df.columns for df in others.values())]
     reducer = UMAP(n_components=n_components, random_state=seed, **UMAP_PARAMS).fit(full_df[feats])
     cols = [str(i) for i in range(n_components)]
     meta = ["Metadata_Plate", "Metadata_Well", "Metadata_compound", "Metadata_concentration_uM"]

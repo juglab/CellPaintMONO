@@ -57,10 +57,19 @@ wells), 3 plates, 4 of the 16 fields of each well. Every Ag100 and Non-treated w
 in it (9 per dose, 18 Non-treated), so for Ag100 vs Non-treated the three series cover **the same
 wells**; Original (full) also has Ag40 and DMSO wells, which were part of its normalisation,
 feature selection and pyComBat but are not used in these figures.
-The normalisation reference ("negcon") follows the published figure file: Non-treated plus the
-lowest dose of each particle, 12 wells per plate (platemaps: `profiling/platemaps_agnp_figure/`).
-In the subsets plate 211008 has only **3** of these wells among its 30 (the other two plates 9),
-so that plate's normalisation rests on 3 wells.
+The normalisation reference ("negcon") follows the published figure file: on 211015 and 211020
+the 6 Non-treated wells plus the lowest dose of each particle, 12 wells per plate (platemaps:
+`profiling/platemaps_agnp_figure/`). The subsets hold 9 of these 12 (6 Non-treated + 3 lowest Ag100).
+
+**Plate 211008 (deviation D-39-1, `docs/downstream_deviations.md`, 2026-12-16).** In the published
+figure file, 211008's reference is its 6 **DMSO** wells plus the lowest Ag40 and Ag100 doses, while
+the authors' own deposited platemap for that plate (`platemap_agnp1`) marks the Non-treated wells
+as the controls, as on the other two plates. The subsets contain no DMSO or Ag40 wells, so with the
+figure file's labels 211008 would be normalised to only 3 wells (the lowest Ag100 dose); its
+normalised values then blew up (e.g. a negcon spread 50 times smaller than on the other plates) and
+drove most of the Fig 3B differences between the two subsets. **In both subsets 211008 is therefore
+normalised to its 6 Non-treated wells + the 3 lowest-Ag100 wells (9 wells, the rule of the other two
+plates).** Original (full) keeps the published file unchanged.
 
 Checks passed before this notebook: our steps remake the published AgNP file (338 of 339
 features, values to 5e-13; the one difference is a tie between two identical columns).
@@ -82,9 +91,13 @@ well of those plates, imaged at 4 of 25 fields. To compare like with like, every
 given for **Original (full) restricted to the three 2022 plates** (its profiles were still
 normalised, selected and batch-corrected together with the 2023 plates).
 
-In Original (subset), 2 etoposide wells of plate 220607 (B9, B10) have no vesicles in any cell,
-which leaves 11 vesicle-shape features blank there; pyComBat refuses blanks, so these 11 features
-were left out before pyComBat (`*_blank_features.csv`).
+In Original (subset), 11 vesicle-shape (Zernike) features are blank in 2 etoposide wells of plate
+220607 (B9, B10). The wells do have vesicles (5,864 and 6,373 in Original (subset)), but CellProfiler
+leaves a cell's mean vesicle Zernike value blank if any one of its vesicles has no Zernike value; the
+vesicles are tiny (median 14 pixels), so only about 9 % of cells get a value at all (MicroSplit
+(subset): 23 %, its predicted vesicles are fewer and larger), and in B9/B10 none did. pyComBat refuses
+blanks, so in each series' own feature list these features were left out before pyComBat
+(`*_blank_features.csv`; Original (subset) only, MicroSplit (subset) has none).
 
 Checks passed before this notebook: our steps remake the published DILI plate 220607 exactly
 (largest difference 1e-10); the authors' feature selection + pyComBat remake their 5-plate
@@ -108,6 +121,14 @@ from their normalised profiles with the **features of the published file** (339 
 instead of their own selection, then pyComBat by plate with the authors' `pycombat_generator`
 (`tw.prepare_published_feature_inputs`, files under `three_way/<series>/published_features/`). Each
 figure says which version it uses.
+
+**Same features in both subsets, every well kept (deviation D-39-2, 2026-12-16).** A published feature
+is left out of **both** subsets if it is blank in any well of either subset (pyComBat refuses blanks),
+or if either subset has a value beyond ±500 (the authors' `drop_outliers` rule, cut-off 500, which
+their own feature selection applies but which imposing a fixed list would skip). Before, a blank
+feature removed the *wells* (Original (subset) lost etoposide B9/B10 while MicroSplit (subset) kept
+them) and wild values (up to 238,938) stayed in. The features left out are listed in
+`published_features_dropped.csv` and in the table below.
 '''
 
 
@@ -157,8 +178,10 @@ t-SNE runs on its own profiles, as the authors' notebook does.
 '''),
         md(PUBFEAT_MD),
         code('''
+display(tw.agnp_negcon_counts())
 made = tw.prepare_published_feature_inputs()
 display(made)
+display(tw.published_features_dropped())
 pd.DataFrame([{"series": LABELS[s], "file": str(tw.agnp_path(s)), "wells": len(d), "features": len(tw.features(d))}
               for s in SERIES_ORDER for d in [tw.read_agnp(s)]])
 '''),
@@ -951,8 +974,8 @@ and Lactose left out, Non-treated kept as in the 2025 revision). The two severit
 
 The subsets are then **placed into the Original (full) map** (decision D4): the authors' UMAP is
 fitted on Original (full) and the subset wells are added with `transform`, so all series share one
-map. For this the subsets use their **published feature list** version (the map needs the 456
-features it was fitted on). This notebook also carries the DILI **feature-selection check** and
+map. For this the subsets use their **published feature list** version, and the map is fitted on
+the published features both subsets use (446 of 456, deviation D-39-2). This notebook also carries the DILI **feature-selection check** and
 the **cell counts** for all Fig 4 notebooks.
 '''),
         md(DILI_SERIES_MD),
@@ -1042,9 +1065,11 @@ combat_util.plot_umap_3d(df_3d, color_col='Metadata_compound',
 ## 4. Subsets placed into the Original (full) map (D4)
 
 The same wells are filtered in every series (Orphenadrine 1 µM and Lactose out, Non-treated in).
-Original (subset) loses etoposide B9 and B10 of 220607 here (blank in 5 of the map's 456 features,
-see the input table in `tSNE_3way`). First check: the map fitted once (seed 0) equals the authors'
-100-run average (largest difference in coordinates).
+Every well is kept in both subsets. The map is fitted on Original (full) with the published
+features both subsets use (446 of 456; the 10 left out are blank in a well or beyond ±500 in a subset,
+deviation D-39-2, see the input table in `tSNE_3way`), so it differs slightly from the authors'
+456-feature map shown above. Check printed below: largest difference between this map's Original
+(full) coordinates and the authors' 100-run average.
 '''),
         code('''
 def filtered(series):
@@ -1540,7 +1565,7 @@ def drug_table(series):
     data = tw.read_dili(series)
     return data[~((data.Metadata_compound == "Orphenadrine") & (data.Metadata_concentration_uM == 1))].reset_index(drop=True)
 
-rows, matches, fold, morph_sets = [], {}, {}, {}
+rows, matches, fold, morph_sets, ties = [], {}, {}, {}, []
 for sname in tw.DILI_SERIES:  # CellPaintMONO: loop over the series
     data = drug_table(sname)
     for drug in DRUGS:
@@ -1554,6 +1579,12 @@ for sname in tw.DILI_SERIES:  # CellPaintMONO: loop over the series
             res, _, _ = rf_head.random_forest_iterations(d, target='Metadata_control_type', n_estimators=100,
                                                          max_depth=5, number_iterations=100)
         rf = res["features"].head(100).tolist()
+        # CellPaintMONO: ties at the top-100 cut (the helper ranks equal importances by column order)
+        imp = res["importance"].to_numpy()
+        cut = np.sort(imp)[::-1][min(99, len(imp) - 1)]
+        ties.append({"series": tw.LABELS_DILI[sname], "drug": drug, "features with importance > 0": int((imp > 0).sum()),
+                     "importance at rank 100": round(float(cut), 6),
+                     "features tied at that value": int(np.isclose(imp, cut, rtol=0, atol=1e-12).sum())})
         med = d.groupby("Metadata_control_type")[feats].median()
         fold[(sname, drug)] = med.loc["trt"] - med.loc["negcon"]
         match = sorted(set(rf) & morph)
@@ -1564,6 +1595,31 @@ pct = pd.DataFrame(rows)
 pct.to_csv(tw.CHECKS / "fig4E_subgroup_percent_3way.csv", index=False)
 pd.DataFrame([{"series": s, "drug": d, "feature": f} for (s, d), l in matches.items() for f in l]
             ).to_csv(tw.CHECKS / "fig4E_matching_features_3way.csv", index=False)
+'''),
+        md('''
+### Ties at the "top 100" cut
+
+The random forest gives many features exactly the same importance (often 0). The authors' helper
+orders equal importances by their column position, so when the 100th place falls inside a tie,
+which features enter the "top 100" depends on column order, which differs between series. Per
+series and drug: how many features have any importance at all, the importance at rank 100 and how
+many features share it. Only features also chosen by Morpheus count as "matching", so few
+zero-importance features end up in the 4E/4F lists, but the cut itself is arbitrary inside a tie.
+'''),
+        code('''
+pd.DataFrame(ties).pivot(index="drug", columns="series").reindex(DRUGS)
+'''),
+        md('''
+### How many matching features the series share
+
+Shared matching features (in both lists) out of all matching features of the pair (union), per
+drug. The percentages per feature group (Fig 4E) can agree while the features behind them differ.
+'''),
+        code('''
+pairs = [(SUBSET, PREDICTED), (FULL3, SUBSET), (FULL3, PREDICTED), (FULL, FULL3)]
+pd.DataFrame({f"{tw.LABELS_DILI[a]} ∩ {tw.LABELS_DILI[b]}": [
+    f"{len(set(matches[(a, d)]) & set(matches[(b, d)]))} of {len(set(matches[(a, d)]) | set(matches[(b, d)]))}" for d in DRUGS]
+    for a, b in pairs}, index=DRUGS)
 '''),
         md('## 2. Fig 4E, three-way'),
         code('''
@@ -2237,7 +2293,9 @@ import pandas as pd
 
 Computed in `Fold_change_3way.ipynb` (median of the Ag100 0.556 + 1.111 µM wells minus median of
 the Non-treated wells). All 8 change in the same direction in all three series; the sizes differ by
-up to about 2× (e.g. SpatialMoment −5.75 / −8.39 / −12.37).
+up to about 2× (e.g. SpatialMoment −5.75 / −3.55 / −2.81; Entropy_20 5.70 / 3.80 / 2.01). Plate 211008
+of the subsets is normalised to its 9 control wells (D-39-1); before, with 3, the subsets differed far
+more (SpatialMoment −8.39 / −12.37).
 '''),
         code('''
 # --- settings
@@ -2257,7 +2315,7 @@ fc8.rename(columns=LABELS).round(2)
 Computed in `Fig3CD_statistics_3way.ipynb` (stars read from `three_way/checks/fig3CD_tests_3way.csv`;
 the authors' helper picks Mann-Whitney here). Original (full) matches the paper exactly (3C at
 0.069–1.111 µM, 3D at 0.139–1.111 µM); both subsets are significant at fewer doses (3C at
-0.278–1.111 µM, 3D at 0.556–1.111 µM).
+0.139–1.111 µM in Original (subset) and 0.278–1.111 µM in MicroSplit (subset); 3D at 0.556–1.111 µM in both).
 '''),
         code('''
 # --- settings
@@ -2376,16 +2434,16 @@ NOTEBOOKS = {
 # Plain-language summaries {notebook: {cell id: markdown}}, written from the numbers in a first
 # run's outputs and put into the executed notebooks by --summaries.
 AGNP_FS = '''
-**In plain words:** each series picked its own feature list from its own data, and the lists differ a
-lot. Original (full) keeps 339 features, Original (subset) 413 and MicroSplit (subset) 431. Only 241
-features are kept by both Original (full) and Original (subset), and 249 by both Original (full) and
-MicroSplit (subset); the two subsets share 289. Almost all removals come from the "near-copy" rule
-(correlation: 1411 / 1327 / 1316 features removed). The subsets lose many more features to the
-"value above 500" rule (18 in Original (full), 64 and 73 in the subsets), because a well built from 4
-fields has noisier averages. Of the paper's 8 Fig 3B features, Original (subset) keeps only 2
-(Solidity and MassDisplacement) and MicroSplit (subset) only 1 (MassDisplacement); neither subset
-keeps the Fig 3C or Fig 3D feature. That is why Fig 3B (paper's 8), 3C and 3D also use the
-"published feature list" version of the subsets.
+**In plain words:** each series picked its own feature list from its own data, and the lists differ.
+Original (full) keeps 339 features, Original (subset) 435 and MicroSplit (subset) 453. 250 features are
+kept by both Original (full) and Original (subset), 268 by both Original (full) and MicroSplit (subset); the
+two subsets share 332. Almost all removals come from the "near-copy" rule (correlation: 1411 / 1315 / 1299
+features removed); the "value above 500" rule removes 18 / 12 / 15. Of the paper's 8 Fig 3B features,
+Original (subset) keeps 3 (Solidity, IntegratedIntensity, MassDisplacement) and MicroSplit (subset) 2
+(Solidity, MassDisplacement); neither subset keeps the Fig 3C or Fig 3D feature. That is why Fig 3B
+(paper's 8), 3C and 3D also use the "published feature list" version of the subsets. (Before plate 211008
+was normalised to its 9 control wells, D-39-1, the subsets kept 413 / 431 features, shared 289, and lost 64 /
+73 to the "value above 500" rule: most of those extreme values came from 211008.)
 '''
 
 AGNP_CELLS = '''
@@ -2419,64 +2477,71 @@ SUMMARIES = {
     "tSNE_3way.ipynb": {"sum-fs": AGNP_FS, "sum-cells": AGNP_CELLS, "sum-tsne": '''
 **In plain words:** in the paper's t-SNE, wells of the same Ag100 dose sit together. We measure this as
 "how often is a well's nearest neighbour in the map a well of the same dose": Original (full) 32.2 %,
-Original (subset) 23.3 %, MicroSplit (subset) 21.1 % (90 wells each, perplexity 60, seed 42). With seeds
-0–9 the numbers move a lot: Original (full) 25.6–36.7 % (median 28.4), Original (subset) 22.2–32.2 %
-(median 27.2), MicroSplit (subset) 13.3–23.3 % (median 20.0). So the two Original series overlap once
-the seed is varied, and MicroSplit (subset) groups doses a little less well. The authors' "100 runs" all
-use the same seed and give the same map (largest spread over the runs about 0.00001), so their error bars
-show no real variation.
+Original (subset) 22.2 %, MicroSplit (subset) 22.2 % (90 wells each, perplexity 60, seed 42). With seeds
+0–9 the numbers move a lot: Original (full) 25.6–36.7 % (median 28.4), Original (subset) 16.7–28.9 %
+(median 18.9), MicroSplit (subset) 18.9–27.8 % (median 23.3). So the two subsets group doses about equally
+well, somewhat less than Original (full), and the seed ranges overlap. The authors' "100 runs" all use the
+same seed and give the same map (largest spread over the runs about 0.00001), so their error bars show no
+real variation.
 '''},
     "Random_Forest_3way.ipynb": {"sum-rf": '''
 **In plain words:** the random forest separates Ag100 from Non-treated wells perfectly in every series
 (accuracy 1.0). But the features it ranks highest differ. Of the paper's 8 Fig 3B features, Original
-(full) has all 8 in its top 30; the subsets have none (0 and 0) in their own top 30. With seeds 0–9:
-Original (full) 2–7 of the 8 (median 6), the subsets 0–1. Top-30 lists shared with Original (full):
-Original (subset) 5 features (seeds 3–6), MicroSplit (subset) 3 (seeds 1–4); the two subsets share 5.
-Several features tie at exactly the same importance around rank 30, so which ones make the cut can flip
-by rounding. Read: the subsets still separate treated from untreated, but through different features,
-partly because their own feature lists (from selection) already lack most of the paper's 8.
+(full) has all 8 in its top 30; the subsets have none in their own top 30 (they kept only 3 and 2 of the 8).
+With seeds 0–9: Original (full) 2–7 of the 8 (median 6), the subsets 0–2 and 0–1. Top-30 lists shared with
+Original (full): Original (subset) 2 features (seeds 1–5), MicroSplit (subset) 5 (seeds 2–5); the two
+subsets share 9 of 30. Several features tie at exactly the same importance around rank 30 (11 in Original
+(full), 15 in MicroSplit (subset)), so which ones make the cut can flip by rounding. Read: the subsets still
+separate treated from untreated, but through different features, partly because their own feature lists
+already lack most of the paper's 8.
 '''},
     "Compare_RandomForest_Morpheus_3way.ipynb": {"sum-venn": '''
 **In plain words:** "matching features" are those picked by both the random forest (top 30) and Morpheus
-(15 up + 15 down). Original (full) gets 18, Original (subset) 14, MicroSplit (subset) 17 (seeds 0–9:
-15–21, 12–17, 11–18). The paper shows 22 / 8 / 22 in its Venn diagram; Original (full) does not reproduce
+(15 up + 15 down). Original (full) gets 18, Original (subset) 16, MicroSplit (subset) 17 (seeds 0–9:
+15–21, 11–17, 13–18). The paper shows 22 / 8 / 22 in its Venn diagram; Original (full) does not reproduce
 that exactly (already found in our A3 reproduction). Of the paper's 8 features, 5 are among Original
-(full)'s matching features and none among either subset's. The matching lists barely overlap: Original
-(subset) shares 1 feature with Original (full), MicroSplit (subset) 2, and the two subsets share 3.
+(full)'s matching features and none among either subset's. The matching lists barely overlap with Original
+(full): Original (subset) shares 1 feature, MicroSplit (subset) 2; the two subsets share 6.
 '''},
     "Fold_change_3way.ipynb": {"sum-fc8": '''
 **In plain words:** for the paper's 8 features (subsets using the published feature list), all three series
-agree on the direction: 7 go up with Ag100 and SpatialMoment goes down. The sizes differ, often by a factor
-of 2. Examples (fold change, full / subset / MicroSplit): Entropy_20 5.70 / 4.54 / 2.96; MassDisplacement
-5.48 / 4.12 / 8.66; Contrast 3.18 / 8.88 / 4.18; IntegratedIntensity 2.50 / 6.82 / 7.71; SpatialMoment
-−5.75 / −8.39 / −12.37. So the subsets see the same biology (same signs) with noisier sizes, and MicroSplit
-is not consistently closer to or further from Original (full) than Original (subset) is.
+agree on the direction: 7 go up with Ag100 and SpatialMoment goes down. Fold change, full / subset /
+MicroSplit: Entropy_20 5.70 / 3.80 / 2.01; MassDisplacement 5.48 / 6.43 / 4.83; Entropy_5 4.22 / 2.20 / 1.15;
+Granularity 3.85 / 4.04 / 5.23; Contrast 3.18 / 2.61 / 2.89; IntegratedIntensity 2.50 / 3.82 / 4.10;
+Solidity 1.75 / 1.93 / 1.68; SpatialMoment −5.75 / −3.55 / −2.81. The two subsets now differ by 0.9 on
+average (before the plate-211008 fix, D-39-1: 2.6) and from Original (full) by 1.2 (Original (subset)) and
+1.7 (MicroSplit (subset)) (before: 2.2 and 2.9). The texture entropy features stay smaller in MicroSplit
+(about half of Original (subset)).
 ''', "sum-fcown": '''
 **In plain words:** with each series' own matching features, the lists hardly overlap (see the Venn
 notebook), so the bars name different features. Where the same feature appears, the values from the own
-files are close to the published-list values (Original (subset): MassDisplacement 4.19 vs 4.12, Solidity
-3.48 vs 3.57; MicroSplit (subset): MassDisplacement 8.5 vs 8.66).
+files are close to the published-list values (Original (subset): MassDisplacement 6.40 vs 6.43,
+IntegratedIntensity 3.82 vs 3.82, Solidity 1.92 vs 1.93; MicroSplit (subset): MassDisplacement 4.84 vs 4.83,
+Solidity 1.68 vs 1.68).
 '''},
     "Fig3CD_statistics_3way.ipynb": {"sum-3cd": '''
 **In plain words:** the authors' test (normality check, then Mann-Whitney for every series here) gives
 exactly the paper's stars for Original (full): Fig 3C feature significant from 0.069 to 1.111 µM, Fig 3D
-feature from 0.139 to 1.111 µM. The subsets have far fewer cells per well and only 3 negcon wells on
-plate 211008, so fewer doses pass: both subsets show 3C at 0.278, 0.556 and 1.111 µM and 3D at 0.556 and
-1.111 µM. The direction is the same at every dose. With a t-test instead, Original (subset) is significant
-at all 5 published 3C doses (3D: 0.139, 0.556, 1.111) and MicroSplit (subset) at 4 (3D: 0.556, 1.111), so
-part of the gap is the test, not the data. MicroSplit's SpatialMoment values are much more spread out
-(values down to about −150).
+feature from 0.139 to 1.111 µM. The subsets have far fewer cells per well, so fewer doses pass: Original
+(subset) 3C at 0.139–1.111 µM (4 doses), MicroSplit (subset) at 0.278–1.111 µM (3); 3D at 0.556 and 1.111 µM
+in both. The direction is the same at every significant dose. With a t-test instead, Original (subset) is
+significant at all 5 published 3C doses. MicroSplit's changes are smaller (3C at 1.111 µM: median +2.8
+against +6.0 in Original (subset) and +7.0 in Original (full)). Before plate 211008 was normalised to its 9
+control wells (D-39-1), MicroSplit's 3D values reached −253 (now −5.5) and Original (subset)'s −35 (now −9.8).
 '''},
     "UMAP_Plots_3way.ipynb": {"sum-fs": DILI_FS, "sum-cells": DILI_CELLS, "sum-umap": '''
-**In plain words:** the map fitted on Original (full) is the authors' map (largest difference from their
-100-run average 0.00002). Placed into it, the subset wells land in the right general area: etoposide
-top-left, orphenadrine bottom-left, cyclophosphamide/amiodarone right. But they are pushed toward the
-edges of the map. Same-treatment nearest neighbour (2D): Original (full) 5 plates 34.2 %, 3 plates 28.7 %,
-Original (subset) 22.1 %, MicroSplit (subset) 30.4 % (seeds 0–9: 30.6–35.6, 24.3–33.9, 19.5–27.4,
-20.9–33.9). A subset well sits from its own Original (full) well about a third of a typical distance
-between two wells: Original (subset) 32.6 % (seeds 28.6–32.8), MicroSplit (subset) 32.2 % (27.7–34.1).
-In 3D: same-treatment neighbour 34.2 / 35.7 / 27.4 / 23.5 %; distance to own well 34.8 % and 34.4 %.
-So MicroSplit (subset) and Original (subset) end up about equally far from Original (full).
+**In plain words:** section 3 is the authors' map (456 features). The map that the subsets are placed into
+(section 4) is fitted on Original (full) with the 446 features both subsets have (D-39-2): before, it was
+the authors' map exactly and Original (subset) lost its two etoposide wells B9/B10 instead. With 10
+features fewer UMAP lays the map out differently (points move by up to 27 units), so the section-4 numbers
+for Original (full) also changed a little (5 plates 34.2 → 31.5 %). Placed into it, the subset wells land in
+the right general area (etoposide apart, orphenadrine with lovastatin). Same-treatment nearest neighbour
+(2D, seed 0): Original (full) 5 plates 31.5 %, 3 plates 24.3 %, Original (subset) 35.7 %, MicroSplit
+(subset) 24.3 %; seeds 0–9: 28.8–34.2, 24.3–37.4, 18.3–35.7, 20.0–33.9 (medians 32.2, 27.4, 26.6, 24.3). A
+subset well sits from its own Original (full) well about a third of a typical distance between two wells:
+Original (subset) 35.7 % (seeds 30.4–35.7), MicroSplit (subset) 33.7 % (28.4–34.0). In 3D: same-treatment
+neighbour 35.2 / 30.4 / 27.8 / 24.3 %; distance to own well 34.4 % and 33.7 %. So the two subsets end up
+about equally far from Original (full), and the seed ranges of all series overlap.
 '''},
     "random_forest_iterations_3way.ipynb": {"sum-rfit": '''
 **In plain words:** the random forest picks its top 30 features per drug. Original (full) on 5 plates and
@@ -2491,15 +2556,15 @@ printed above swing between 0.56 and 1.0 because each test set holds only a few 
 
 SUMMARIES["HDBSCAN_3way.ipynb"] = {"sum-hdbscan": '''
 **In plain words:** HDBSCAN groups wells on the UMAP map; ARI says how well the groups match the drugs
-(1 = perfect, 0 = no better than chance). Original (full) on 5 plates reproduces our A3 result: ARI 0.221,
-79 % of wells in a group. Placed into the full map, the 2022 wells give ARI 0.374 (Original (full), 3 plates),
-0.160 (Original (subset), 97 wells: B9/B10 left out) and 0.284 (MicroSplit (subset)). With seeds 0–9 these
-move a lot: 0.338–0.378, 0.024–0.294 and 0.185–0.305, so Original (subset) is the least stable. With each
-series' own map the picture is the same: 0.336 / 0.154 / 0.249. In Original (full), 3 plates, etoposide gets
-its own group and orphenadrine + lovastatin share one; MicroSplit (subset) keeps etoposide separate too; in
-Original (subset) only 2 groups are found and etoposide is mixed in with aspirin, amiodarone and
-cyclophosphamide. So here MicroSplit (subset) stays closer to Original (full) than Original (subset) does,
-but the seed ranges overlap.
+(1 = perfect, 0 = no better than chance). The authors' notebook on Original (full), 5 plates, reproduces our
+A3 result: ARI 0.221, 79 % of wells in a group. Section 2a uses the map fitted on the 446 features both
+subsets have (D-39-2; before, the authors' map, with B9/B10 left out of Original (subset)): ARI 0.215 (5
+plates), 0.360 (Original (full), 3 plates), 0.312 (Original (subset), now all 99 wells) and 0.294 (MicroSplit
+(subset)). Seeds 0–9: 0.349–0.413, 0.175–0.316 and 0.112–0.319. Which drugs group together: Original (full),
+3 plates finds etoposide on its own and lovastatin + orphenadrine together; MicroSplit (subset) finds the same
+three groups; Original (subset) also separates etoposide, but puts half of lovastatin in a group of its own
+and leaves all orphenadrine wells unclustered. With each series' own map (2b, unchanged) the scores are 0.336
+/ 0.154 / 0.249. So both subsets are a little below Original (full), 3 plates, and their seed ranges overlap.
 '''}
 
 SUMMARIES["Fig4EF_feature_subgroups_3way.ipynb"] = {"sum-4e": '''
@@ -2514,6 +2579,10 @@ kept in both subsets: Granularity 32 % in Original (full), 3 plates, 27 % in Ori
 MicroSplit (subset). The individual features differ more than the group shares: of the ~50 matching
 features of Original (full), 3 plates, the subsets share 9–24 (Original (subset)) and 9–25 (MicroSplit
 (subset)); etoposide shares the most (24 and 25).
+Note on the authors' "top 100" random-forest features (table "Ties at the top 100 cut"): for most drugs
+fewer than 100 features have any importance at all (e.g. etoposide 51–61, amiodarone 69–83), so the rest of
+the top 100 are features with importance exactly 0, picked by sort order from about 400 tied features. This
+is in the authors' method in every series alike.
 ''', "sum-4f": '''
 **In plain words:** for etoposide, the features that go up are mostly Texture (paper 57 %; Original (full),
 3 plates 56 %; Original (subset) 57 %; MicroSplit (subset) 52 %), and the features that go down are mostly
@@ -2534,38 +2603,37 @@ amiodarone and lovastatin share 30 % (paper 30), 12 %, 20 %, 20 %.
 
 # own-feature notebooks
 SUMMARIES["Fold_change_3way_own_features.ipynb"] = {"sum-fc8own": '''
-**In plain words:** with their own feature lists, the subsets simply do not have most of the paper's 8
-features: Original (subset) kept 2 (Solidity, MassDisplacement), MicroSplit (subset) kept 1
-(MassDisplacement). Every other one was removed by the "near-copy" rule, i.e. the subset kept a
-closely related feature instead. For the kept ones the own values are close to the published-list values
-(Original (subset): Solidity 3.48 vs 3.57, MassDisplacement 4.19 vs 4.12; MicroSplit (subset):
-MassDisplacement 8.50 vs 8.66). The stand-ins (correlation 0.82–0.98 with the paper's feature) all point the
-same way as Original (full) once their sign is turned, but their sizes are their own: e.g. for the Fig 3C
-texture feature (full 5.70) the stand-ins give 3.47 (Original (subset)) and only 0.84 (MicroSplit (subset)).
+**In plain words:** with their own feature lists, the subsets do not have most of the paper's 8
+features: Original (subset) kept 3 (Solidity, IntegratedIntensity, MassDisplacement), MicroSplit (subset)
+2 (Solidity, MassDisplacement). Every other one was removed by the "near-copy" rule, i.e. the subset kept a
+closely related feature instead. For the kept ones the own values equal the published-list values to 0.03
+(e.g. Original (subset) MassDisplacement 6.40 vs 6.43; MicroSplit (subset) 4.84 vs 4.83). The stand-ins
+(correlation 0.82–1.00 with the paper's feature) all point the same way as Original (full) once their sign
+is turned, but their sizes are their own: e.g. for the Fig 3C texture feature (full 5.70) the stand-ins
+give 3.08 (Original (subset)) and 1.33 (MicroSplit (subset)).
 ''', "sum-fctop": '''
 **In plain words:** each series' own "best" features (random forest ∩ Morpheus, the 8 with the largest
 change) are different sets. Original (full)'s top 8 contain 4 of the paper's 8 features. Neither subset's
 top 8 contains any of the paper's 8 or any feature that Original (full) also picked; their top 8 are mostly
-AO-Red (acridine orange red) features, mostly texture and radial distribution (largest: Original (subset)
-Cells RadialDistribution MeanFrac 4of4 −33.8; MicroSplit (subset) Nuclei Texture InfoMeas1 10_01 −12.4).
+AO-Red (acridine orange red) texture and radial-distribution features (largest: Original (subset) Nuclei
+Texture InfoMeas1 5_03 −15.0; MicroSplit (subset) Nuclei Texture InfoMeas1 10_00 −11.2).
 ''', "sum-fckey": '''
 **In plain words:** published list vs own selection. With the published list both subsets have all 8 paper
-features, all 8 with the same sign as Original (full). With their own selection they have 2 and 1 of them;
-using stand-ins, all 8 still point the same way. The Fig 3C feature: full 5.70, published list 4.54 / 2.96,
-own stand-in 3.47 / 0.84. The Fig 3D feature: full −5.75, published list −8.39 / −12.37, own stand-in
-−4.00 / −5.29 (the same SpatialMoment_2_3 stand-in in both subsets, r = 0.95).
+features, all 8 with the same sign as Original (full). With their own selection they have 3 and 2 of them;
+using stand-ins, all 8 still point the same way. The Fig 3C feature: full 5.70, published list 3.80 / 2.01,
+own stand-in 3.08 / 1.33. The Fig 3D feature: full −5.75, published list −3.55 / −2.81, own stand-in
+−3.11 / −2.47 (the same SpatialMoment_2_3 stand-in in both subsets, r = 0.97).
 '''}
 
 SUMMARIES["Fig3CD_statistics_3way_own_features.ipynb"] = {"sum-3cdown": '''
 **In plain words:** in the subsets' own files neither Fig 3C nor Fig 3D feature exists (both removed by the
 "near-copy" rule), so the paper's panels cannot be redrawn from them. Their stand-ins give:
-* **3C** (paper: significant at 5 doses, 0.069–1.111 µM; Original (full) the same). Original (subset)'s
-  stand-in (InverseDifferenceMoment 20_01, r = −0.82) is significant at 4 doses (0.139–1.111 µM), one more
-  than the published-list version (3 doses: 0.278–1.111). MicroSplit (subset)'s stand-in
-  (InverseDifferenceMoment 5_00, r = −0.86) shows **no dose effect**: its only "significant" dose is the lowest
-  (0.009 µM, p = 0.048, most likely chance); at 0.556 and 1.111 µM p = 0.12 and 0.49. The published-list
-  version gave 3 doses.
-* **3D** (paper and Original (full): 4 doses, 0.139–1.111 µM). Both subsets keep SpatialMoment_2_3 (r = 0.95)
+* **3C** (paper and Original (full): significant at 5 doses, 0.069–1.111 µM). Original (subset)'s stand-in
+  (InverseDifferenceMoment 20_03, r = −0.82) is significant at 4 doses (0.139–1.111 µM), as the
+  published-list version. MicroSplit (subset)'s stand-in (Entropy 5_03, r = 0.88) at 3 doses (0.278–1.111 µM),
+  as its published-list version. (Before plate 211008 was normalised to its 9 control wells, D-39-1,
+  MicroSplit's stand-in showed no dose effect at all.)
+* **3D** (paper and Original (full): 4 doses, 0.139–1.111 µM). Both subsets keep SpatialMoment_2_3 (r = 0.97)
   instead: Original (subset) significant at 3 doses (0.139, 0.556, 1.111), MicroSplit (subset) at 2
   (0.556, 1.111); the published list gave 2 and 2.
 At the top dose every version changes in the same direction as Original (full). The stand-in numbers are a
@@ -2579,24 +2647,24 @@ MicroSplit (subset) 497; they share only 361 and 353 with the 456 features of th
 own map the big picture of Fig 4A is there: etoposide sits apart in one corner, orphenadrine and lovastatin
 sit together on another side, and the other drugs mix with the controls. How often a well's nearest
 neighbour is the same treatment (2D map, seed 0): Original (full) 5 plates 34.2 %, 3 plates 24.3 %,
-Original (subset) 29.6 %, MicroSplit (subset) 31.3 %. Placed into the full map (published list) the subsets
-gave 22.1 % and 30.4 %. But the seed matters more than the route: with seeds 0–9 the own maps give 24.3–34.8 %
-(3 plates), 20.9–31.3 % (Original (subset)) and 14.8–31.3 % (MicroSplit (subset)); the placed maps 19.5–27.4 %
-and 20.9–33.9 %. In 3D: own maps 40.0 / 28.7 / 24.3 % (3 plates / Original (subset) / MicroSplit (subset)),
-placed 35.7 / 27.4 / 23.5 %. So with their own features both subsets keep treatments together about as well
-as with the published list, and the seed-to-seed ranges of all versions overlap.
+Original (subset) 29.6 %, MicroSplit (subset) 31.3 %. Placed into the full map (446 shared published
+features, D-39-2) the subsets gave 35.7 % and 24.3 %. But the seed matters more than the route: with seeds
+0–9 the own maps give 24.3–34.8 % (3 plates), 20.9–31.3 % (Original (subset)) and 14.8–31.3 % (MicroSplit
+(subset)); the placed maps 18.3–35.7 % and 20.0–33.9 %. In 3D: own maps 40.0 / 28.7 / 24.3 % (3 plates /
+Original (subset) / MicroSplit (subset)), placed 30.4 / 27.8 / 24.3 %. So with their own features both
+subsets keep treatments together about as well as with the published list, and the seed-to-seed ranges of
+all versions overlap.
 '''}
 
 SUMMARIES["HDBSCAN_3way_own_features.ipynb"] = {"sum-hdbown": '''
 **In plain words:** clustering each series' own map gives ARI (agreement of clusters with drugs; 1 = perfect,
-0 = chance) of 0.221 for Original (full) on 5 plates (same as the published-list route, since full has no
-other version), 0.336 on its 3 plates, 0.154 for Original (subset) and 0.249 for MicroSplit (subset). With
-the published list placed into the full map they were 0.374, 0.160 and 0.284, so own features change the
-subsets' scores by only 0.006 and 0.035. Seeds 0–9 (own maps): 0.336–0.390, 0.145–0.332, 0.224–0.301. Which
-drugs group together: Original (full), 3 plates finds etoposide on its own and lovastatin + orphenadrine
-together; MicroSplit (subset) finds the same three groups; Original (subset) finds only 2 groups, with etoposide
-mixed in with aspirin, amiodarone and cyclophosphamide. So with own features, as with the published list,
-MicroSplit (subset) is closer to Original (full) than Original (subset) is here, but the seed ranges overlap.
+0 = chance) of 0.221 for Original (full) on 5 plates, 0.336 on its 3 plates, 0.154 for Original (subset) and
+0.249 for MicroSplit (subset). Placed into the full map (446 shared published features, D-39-2) they were
+0.360, 0.312 and 0.294. So Original (subset) does much better on the published list (0.312) than with its
+own features (0.154), MicroSplit (subset) a little better (0.294 vs 0.249). Seeds 0–9 (own maps): 0.336–0.390,
+0.145–0.332, 0.224–0.301. Which drugs group together in the own maps: Original (full), 3 plates finds
+etoposide on its own and lovastatin + orphenadrine together; MicroSplit (subset) finds the same three groups;
+Original (subset) finds only 2 groups, with etoposide mixed in with aspirin, amiodarone and cyclophosphamide.
 '''}
 
 

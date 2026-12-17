@@ -124,12 +124,14 @@ Not stated anywhere (notebooks, README, paper). What the data says:
   - **So the authors used a pycytominer 1.x release before 1.7** for the phase rule. The tie-break
     between identical columns differs from every version we tried (cause unknown, maybe column order).
 - The Gallery `_normalized_feature_select_negcon_batch` files (made by the profiling recipe, not by
-  these notebooks) could **not** be remade from `_normalized_negcon` with the default four operations
-  in any version: per plate, 0.2.0 keeps 1943 to 2321 features and 1.x about the same, against 590 to
-  703 published; adding `drop_outliers` or using only DMSO wells does not get close. The two Batch1
-  plates (BR00122250, BR00122246) have the same 676 published features, so selection was done on the
-  whole batch ("_batch"); doing that (1.1.0, both plates together) keeps 2051. The recipe's settings
-  for these files are therefore unknown; open for A2.
+  these notebooks): **remade exactly in A2** (updated 2026-12-16). With the authors' recipe config
+  (`configs/profiling/cpg0029/cpg0029.yml`, their Batch1 config) in their pycytominer (commit
+  36241269), batch-level selection gives the same features in the same order (676 / 676 / 703 / 590 /
+  617) and every value difference 0, no blank mismatches (`a2/fs_*`, re-checked on 2026-12-16). The
+  earlier attempt here (default four operations in 0.2.0 / 1.x, about 2,000 features kept) did not use
+  the recipe's settings; that note is superseded. The check starts from the published
+  `_normalized_negcon`, so it does not test aggregation or normalisation (aggregation checked on
+  BR00122250: values to 1.3e-5 relative).
 - The plain `BR00122249_normalized_negcon_wo_phasefeatures.csv` (phase columns dropped, no selection)
   is reproduced exactly by `Analysis_redo` (same columns in the same order, diff 0).
 

@@ -8,6 +8,7 @@ build_3way_notebooks.py). Runs: original_full (published profiles), original_ful
 from __future__ import annotations
 
 import contextlib
+import functools
 import glob
 import os
 import shutil
@@ -114,11 +115,30 @@ def make_loader(run: str, design: str | None, features: list[str] | None = None,
     return load_data
 
 
+@functools.lru_cache(maxsize=None)
+def analysis_features() -> tuple[str, ...]:
+    """The published features both subsets measure and that are finite in every subset well (598)."""
+    return tuple(umap_features()[0])
+
+
+def analysis_options(run: str) -> dict:
+    """Loader options of the mAP and similarity analyses (deviation D-00-1, docs/downstream_deviations.md).
+
+    Original (full) reads the published selection unchanged (904 features). The other series read
+    one shared list, the published features both subsets measure (`analysis_features`), from the
+    subsets' normalized_negcon profiles, instead of each subset's own feature selection."""
+    if run == FULL:
+        return {}
+    return {"features": list(analysis_features()), "subset_filetype": "normalized_negcon.csv.gz"}
+
+
 @contextlib.contextmanager
 def use_run(utils, run: str, design: str | None, **loader_options):
-    """Point the authors' `utils.load_data` at one run's profiles for the duration of a block."""
+    """Point the authors' `utils.load_data` at one run's profiles for the duration of a block.
+
+    Without loader options the run reads its analysis feature list (`analysis_options`)."""
     original = utils.load_data
-    utils.load_data = make_loader(run, design, **loader_options)
+    utils.load_data = make_loader(run, design, **(loader_options or analysis_options(run)))
     try:
         yield
     finally:
@@ -131,7 +151,7 @@ def inputs_summary(design: str) -> pd.DataFrame:
     planned = subset_wells(design)
     rows = []
     for run in RUNS:
-        load = make_loader(run, design)
+        load = make_loader(run, design, **analysis_options(run))
         frames = [load(BATCH, p, FILETYPE) for p in plates]
         df = pd.concat(frames, ignore_index=True)
         have = df[["Metadata_Plate", "Metadata_Well"]]
